@@ -1,0 +1,20 @@
+{
+  "name": "jinju-buddy-community",
+  "version": "1.0.0",
+  "description": "把现场发言整理成两行金句，由工作人员点选，多屏同步展示。",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.16.0"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server/main.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "sharp": "~0.34.5",
+    "ws": "^8.18.3"
+  }
+}
