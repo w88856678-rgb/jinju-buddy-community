@@ -5,6 +5,8 @@
   display: none !important;
 }
 :root {
+  /* 观众屏与控台预览的宽 / 高。例如条形 LED 用 4 / 1，宽屏投影用 16 / 9。 */
+  --screen-ratio: 4 / 1;
   font-family: Inter, 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
   color: #1f332f;
   background: #f3f3ed;
@@ -198,7 +200,7 @@ details ol {
 }
 .desk iframe {
   width: 100%;
-  aspect-ratio: 4/1;
+  aspect-ratio: var(--screen-ratio);
   border: 0;
   display: block;
   background: #10283c;
@@ -269,10 +271,10 @@ output {
   overflow: hidden;
 }
 .audience main {
-  container-type: inline-size;
+  container-type: size;
   position: relative;
-  width: min(100vw, 400vh);
-  aspect-ratio: 4/1;
+  width: min(100vw, calc(100vh * (var(--screen-ratio))));
+  aspect-ratio: var(--screen-ratio);
   overflow: hidden;
   background: #10283c;
   user-select: none;
@@ -297,7 +299,7 @@ output {
 }
 #actor span {
   color: #e6be71;
-  font: 700 24cqw/0.85 Georgia;
+  font: 700 min(24cqw, 96cqh)/0.85 Georgia;
   translate: 0 14%;
   display: block;
 }
@@ -326,6 +328,8 @@ output {
   letter-spacing: 0;
 }
 .quote div {
+  /* 超宽屏也要给两行文字留下上下边距。 */
+  font-size: min(1em, 35cqh);
   line-height: 1.24;
 }
 #ending {
@@ -339,10 +343,11 @@ output {
   gap: 3%;
 }
 #ending strong {
-  font-size: 5.3cqw;
+  font-size: min(5.3cqw, 25cqh);
 }
 #ending img {
-  height: 84%;
+  width: min(84cqh, 44%);
+  height: auto;
   aspect-ratio: 1;
   image-rendering: pixelated;
 }
