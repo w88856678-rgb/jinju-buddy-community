@@ -42,3 +42,7 @@ npm start
 ```sh
 node scripts/check-prepared.mjs private/prepared.jsonl
 ```
+
+## 验证彩排流程
+
+`npm test` 会在本机临时目录中启动测试服务，逐条核验三套示例的 18 段原话。测试在匹配后检查画面版本保持不变，模拟工作人员确认后再核对观众端返回的文字。要单独运行这组测试，可执行 `node --test test/prepared-examples.test.js`。
