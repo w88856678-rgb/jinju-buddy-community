@@ -1,0 +1,6 @@
+{"id":"annual-1-1","speaker":"主持人","segment":"年终开场","segment_order":1,"order":1,"priority":1,"lines":["先听一个客户的故事"],"match_anchor":"先听一个客户的故事","source_context":"先听一个客户的故事。"}
+{"id":"annual-1-2","speaker":"主持人","segment":"年终开场","segment_order":1,"order":2,"priority":2,"lines":["掌声送给幕后同事"],"match_anchor":"掌声送给幕后同事","source_context":"掌声送给幕后同事。"}
+{"id":"annual-2-1","speaker":"研发代表","segment":"交付回顾","segment_order":2,"order":1,"priority":1,"lines":["我们删掉了三次等待"],"match_anchor":"我们删掉了三次等待","source_context":"我们删掉了三次等待。"}
+{"id":"annual-2-2","speaker":"研发代表","segment":"交付回顾","segment_order":2,"order":2,"priority":2,"lines":["用户终于能当场办完"],"match_anchor":"用户终于能当场办完","source_context":"用户终于能当场办完。"}
+{"id":"annual-3-1","speaker":"服务代表","segment":"明年计划","segment_order":3,"order":1,"priority":1,"lines":["下周带着原型去门店"],"match_anchor":"下周带着原型去门店","source_context":"下周带着原型去门店。"}
+{"id":"annual-3-2","speaker":"服务代表","segment":"明年计划","segment_order":3,"order":2,"priority":2,"lines":["每次回访都给出答复"],"match_anchor":"每次回访都给出答复","source_context":"每次回访都给出答复。"}

@@ -1,0 +1,6 @@
+{"id":"panel-1-1","speaker":"主持人","segment":"开场提问","segment_order":1,"order":1,"priority":1,"lines":["哪一步最让新人犯难"],"match_anchor":"哪一步最让新人犯难","source_context":"哪一步最让新人犯难。"}
+{"id":"panel-1-2","speaker":"主持人","segment":"开场提问","segment_order":1,"order":2,"priority":2,"lines":["把问题放到现场去看"],"match_anchor":"把问题放到现场去看","source_context":"把问题放到现场去看。"}
+{"id":"panel-2-1","speaker":"嘉宾甲","segment":"产品实践","segment_order":2,"order":1,"priority":1,"lines":["先让同事独立试一遍"],"match_anchor":"先让同事独立试一遍","source_context":"先让同事独立试一遍。"}
+{"id":"panel-2-2","speaker":"嘉宾甲","segment":"产品实践","segment_order":2,"order":2,"priority":2,"lines":["记下他第一次停顿"],"match_anchor":"记下他第一次停顿","source_context":"记下他第一次停顿。"}
+{"id":"panel-3-1","speaker":"嘉宾乙","segment":"设计复盘","segment_order":3,"order":1,"priority":1,"lines":["把说明写到出错的地方"],"match_anchor":"把说明写到出错的地方","source_context":"把说明写到出错的地方。"}
+{"id":"panel-3-2","speaker":"嘉宾乙","segment":"设计复盘","segment_order":3,"order":2,"priority":2,"lines":["明天再请新人来试"],"match_anchor":"明天再请新人来试","source_context":"明天再请新人来试。"}

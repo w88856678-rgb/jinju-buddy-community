@@ -1,0 +1,6 @@
+{"id":"volunteer-1-1","speaker":"主持人","segment":"社区见面","segment_order":1,"order":1,"priority":1,"lines":["先问邻居需要什么"],"match_anchor":"先问邻居需要什么","source_context":"先问邻居需要什么。"}
+{"id":"volunteer-1-2","speaker":"主持人","segment":"社区见面","segment_order":1,"order":2,"priority":2,"lines":["今天一起画张社区地图"],"match_anchor":"今天一起画张社区地图","source_context":"今天一起画张社区地图。"}
+{"id":"volunteer-2-1","speaker":"志愿者","segment":"走访分享","segment_order":2,"order":1,"priority":1,"lines":["李阿姨想有人陪她读报"],"match_anchor":"李阿姨想有人陪她读报","source_context":"李阿姨想有人陪她读报。"}
+{"id":"volunteer-2-2","speaker":"志愿者","segment":"走访分享","segment_order":2,"order":2,"priority":2,"lines":["每周三我们轮流过去"],"match_anchor":"每周三我们轮流过去","source_context":"每周三我们轮流过去。"}
+{"id":"volunteer-3-1","speaker":"联络员","segment":"行动安排","segment_order":3,"order":1,"priority":1,"lines":["带上书也带上耐心"],"match_anchor":"带上书也带上耐心","source_context":"带上书也带上耐心。"}
+{"id":"volunteer-3-2","speaker":"联络员","segment":"行动安排","segment_order":3,"order":2,"priority":2,"lines":["下次见面再听听变化"],"match_anchor":"下次见面再听听变化","source_context":"下次见面再听听变化。"}

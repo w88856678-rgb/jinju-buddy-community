@@ -1,0 +1,38 @@
+# 用一段发言彩排上屏
+
+三套虚构备稿各有 3 个环节、6 条原话。任选一套就能试播，无需连接麦克风或模型。请在独立的本机环境中彩排，避免连接正在使用的现场屏幕。
+
+| 场景 | 备稿文件 | 首个环节 | 主持人第一句 |
+| --- | --- | --- | --- |
+| 年会 | [annual.jsonl](../examples/prepared/annual.jsonl) | 年终开场 | 先听一个客户的故事。 |
+| 圆桌 | [panel.jsonl](../examples/prepared/panel.jsonl) | 开场提问 | 哪一步最让新人犯难。 |
+| 志愿活动 | [volunteer.jsonl](../examples/prepared/volunteer.jsonl) | 社区见面 | 先问邻居需要什么。 |
+
+## 启动本机彩排
+
+安装 Node.js 22.16 或更高版本，在仓库根目录运行 `npm ci`。如果已在运行正式服务，请在不同的项目副本里使用空闲端口，避免沿用正式配置。
+
+在 macOS 或 Linux 中运行
+
+```sh
+BUDDY_DATA_DIR=private/rehearsal-data BUDDY_PREPARED_FILE=examples/prepared/annual.jsonl npm start
+```
+
+在 Windows PowerShell 中运行
+
+```powershell
+$env:BUDDY_DATA_DIR="private/rehearsal-data"
+$env:BUDDY_PREPARED_FILE="examples/prepared/annual.jsonl"
+npm start
+```
+
+## 试播年会开场
+
+1. 分别打开[现场控台](http://127.0.0.1:4178/control)和[观众屏](http://127.0.0.1:4178/stage)。
+2. 在「本环节备稿」选择「主持人 · 年终开场」。发言人填「主持人」，粘贴「先听一个客户的故事。」并点「提取候选」。
+3. 备稿应显示「已匹配」。此时观众屏应保持原画面。核对原话后点击这条备稿的「发送」，观众屏应显示「先听一个客户的故事」。
+4. 回到待场，按 Ctrl+C 结束彩排。切换活动时更换启动命令中的文件名，重启后选择表格中的对应环节。Windows 用户结束彩排后可关闭该 PowerShell 窗口，避免沿用彩排变量。
+
+## 换成自己的备稿
+
+把一份示例复制到 `private/prepared.jsonl`，按[备稿说明](prepared.md)修改环节、发言人和原话。现场使用前核对语义、授权与投影效果。逐字稿、名单和密钥请留在本机。
