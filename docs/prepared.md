@@ -9,3 +9,15 @@
 同一环节的备稿共用 `segment_order`。每条使用独立的 `id`。`lines` 放一至两行可以直接展示的文案，`match_anchor` 须出现在 `source_context` 中。开场前先试一次断行，排不下或找不到原话时，程序会在启动时报出相应问题。
 
 在 `.env` 设置 `BUDDY_PREPARED_FILE=./private/prepared.jsonl` 并重启。控台显示「本环节备稿」。工作人员先选择环节，听准后发送。匹配会利用同一位发言人的相邻片段。临时稿可以提示，任何一条都需要人工点选才上屏。自由发言、粘贴转写和手写可并用。
+
+## 启动控台前批量检查
+
+在项目根目录运行以下命令，不需要启动服务。也可以把路径换成一份或多份自己的备稿文件。
+
+```sh
+node scripts/check-prepared.mjs examples/prepared/annual.jsonl examples/prepared/panel.jsonl examples/prepared/volunteer.jsonl
+```
+
+检查工具只读取文件。它会一次报告多处错误，指出文件和行号，不回显发言内容。每份文件都通过时退出码为 0，存在错误时为 1，未指定文件时为 2。
+
+请保存为 UTF-8。每条备稿需填写非空的字符串字段 `id`、`speaker`、`segment`、`match_anchor`、`source_context`，并用 `lines` 数组存储一至两行上屏文字。工具复用现场控台的原话与断行检查，还要求 `segment_order` 和 `order` 是正整数，同一环节编号对应同一名称、同一环节内的顺序不能重复。这些编号约定比直接启动控台更严格。

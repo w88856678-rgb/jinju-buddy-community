@@ -36,3 +36,9 @@ npm start
 ## 换成自己的备稿
 
 把一份示例复制到 `private/prepared.jsonl`，按[备稿说明](prepared.md)修改环节、发言人和原话。现场使用前核对语义、授权与投影效果。逐字稿、名单和密钥请留在本机。
+
+开场前运行[备稿检查](prepared.md#启动控台前批量检查)，根据提示修正对应行。检查通过后，再把启动命令中的示例路径改为自己的文件路径。
+
+```sh
+node scripts/check-prepared.mjs private/prepared.jsonl
+```
