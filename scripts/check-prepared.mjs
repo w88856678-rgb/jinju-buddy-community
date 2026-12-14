@@ -15,6 +15,10 @@ export function checkFile(path) {
         : '无法读取文件，请检查路径和权限';
     return { count: 0, groups: 0, errors: [message] };
   }
+  return checkText(raw);
+}
+
+export function checkText(raw, lineAt = (index) => index + 1) {
   const errors = [],
     ids = new Map(),
     slots = new Map(),
@@ -27,10 +31,10 @@ export function checkFile(path) {
   const last = lines.findLastIndex((s) => s.trim());
   for (const [index, line] of lines.entries()) {
     if (!line.trim()) {
-      if (line.length && index > first && index < last) fail(index + 1, '行内只有空白，请移除多余空格');
+      if (line.length && index > first && index < last) fail(lineAt(index), '行内只有空白，请移除多余空格');
       continue;
     }
-    const n = index + 1;
+    const n = lineAt(index);
     let row;
     try {
       row = JSON.parse(index === first ? line.trimStart() : line);

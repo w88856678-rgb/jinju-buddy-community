@@ -21,3 +21,16 @@ node scripts/check-prepared.mjs examples/prepared/annual.jsonl examples/prepared
 检查工具只读取文件。它会一次报告多处错误，指出文件和行号，不回显发言内容。每份文件都通过时退出码为 0，存在错误时为 1，未指定文件时为 2。
 
 请保存为 UTF-8。每条备稿需填写非空的字符串字段 `id`、`speaker`、`segment`、`match_anchor`、`source_context`，并用 `lines` 数组存储一至两行上屏文字。工具复用现场控台的原话与断行检查，还要求 `segment_order` 和 `order` 是正整数，同一环节编号对应同一名称、同一环节内的顺序不能重复。这些编号约定比直接启动控台更严格。
+
+## 从表格导入
+
+用电子表格打开[虚构示例](../examples/prepared/template.csv)，保留十个列名并另存为 UTF-8 CSV。每条备稿一行。环节序号、句序和优先级使用正整数，优先级留空时取 1。第一行须填写，第二行可留空。含英文逗号、双引号或换行的原话由表格软件按 CSV 规则转义。
+
+在项目根目录创建本地 `private` 文件夹，安装依赖后先试用模板。
+
+```sh
+npm ci
+node scripts/import-prepared.mjs examples/prepared/template.csv private/demo.jsonl
+```
+
+转换器会检查重复编号、环节、列数、原话匹配和上屏断行。多行单元格按记录的结束行定位。出错时不会写入备稿，已有目标文件不会被覆盖。确认无误后可将 `BUDDY_PREPARED_FILE` 指向新文件再重启控台。请把真实资料留在 `private` 下，勿用它们覆盖公开示例。
