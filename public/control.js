@@ -78,6 +78,7 @@ addEventListener('message', (e) => {
 });
 function drawStage(data) {
   if (stage && data.screen.version < stage.screen.version) return;
+  $('artwork-reset').disabled=!data.screen.artwork;
   stage = { type: 'stage', screen: data.screen, now: data.now ?? Date.now(), receivedAt: performance.now() };
   sendPreview();
 }
@@ -469,3 +470,14 @@ $('recap-save').onclick=()=>{
   setTimeout(()=>URL.revokeObjectURL(link.href),1000);
 };
 window.addEventListener('pagehide',clearRecap);
+
+$('artwork-reset').onclick=async()=>{
+  const previous=stage?.screen.artwork;
+  if(!previous || !confirm('所有观众屏将切回默认形象，当前金句继续显示。确定切换？'))return;
+  try{
+    await api('artwork/reset',{previous});
+    $('file').value='';
+    notice('已切回默认形象');
+  }catch(e){message(e)}
+  await reload();
+};

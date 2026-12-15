@@ -245,6 +245,13 @@ export function createDesk({ dir, key, adapter = {}, preparedRows = [] }) {
       broadcast();
       return response(res, 200, {ratio});
     }
+    if (path === '/api/artwork/reset') {
+      const {previous} = await jsonBody(req);
+      if (previous !== store.screen().artwork) throw error(409, '形象已变化，请先核对监看区');
+      store.setArtwork(null);
+      broadcast();
+      return response(res, 200, {hash:null});
+    }
     if (path === '/api/artwork') {
       const source = await body(req, 4 * 1024 * 1024);
       let out;

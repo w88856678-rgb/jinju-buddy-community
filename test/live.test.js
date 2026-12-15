@@ -292,3 +292,16 @@ test('上屏记录只列已发布金句，跨页不重复，不返回其他发�
   assert.deepEqual(rest.items.map(r=>r.version),[1]);
   assert.doesNotMatch(JSON.stringify([first,rest]),/临时插入|没有上屏|发言人|待场/);
 });
+
+test('切回默认形象不清除当前金句，也不接受过期形象指令', async t=>{
+  const app=await venue(t);
+  const image=await sharp({create:{width:8,height:8,channels:3,background:{r:1,g:2,b:3}}}).png().toBuffer();
+  const {hash}=await (await app.post('artwork',image,{'Content-Type':'image/png'})).json();
+  await app.post('publish',{kind:'quote',text:'画面保持',id:randomUUID()});
+  const before=(await app.get('screen')).screen;
+  assert.equal((await app.post('artwork/reset',{previous:'old'})).status,409);
+  assert.equal((await app.post('artwork/reset',{previous:hash})).status,200);
+  assert.deepEqual((await app.get('screen')).screen,{...before,artwork:null});
+  await app.restart();
+  assert.equal((await app.get('screen')).screen.artwork,null);
+});
