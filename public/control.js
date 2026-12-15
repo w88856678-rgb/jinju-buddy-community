@@ -38,13 +38,14 @@ function node(tag, text) {
 function presence(data) {
   $('presence').textContent = deskConnected ? data.ack + ' / ' + data.screens + ' 屏回执' : '控台正在连接';
 }
-let draftRatio;
+let draftRatio, previewBase;
 const settings=$('display-settings'), ratioInput=$('ratio');
 function cancelRatio() {
-  draftRatio=undefined;
+  draftRatio=previewBase=undefined;
   sendPreview();
 }
 ratioInput.onchange=()=>{
+  previewBase=stage?.screen.ratio ?? 'default';
   draftRatio=ratioInput.value;
   sendPreview();
 };
@@ -60,6 +61,9 @@ function sendPreview() {
     p.screen={...stage.screen,ratio};
     ratioInput.value=ratio;
     $('ratio-note').textContent=ratio===current?'与观众屏一致':'仅监看区预览，观众屏未变。';
+    if(draftRatio!==undefined && previewBase!==current && ratio!==current){
+      $('ratio-note').textContent='另一控台已切换画幅，请取消预览后重新选择。';
+    }
     $('ratio-reset').disabled=ratio===current;
     frame.contentWindow?.postMessage(p, location.origin);
   }
@@ -165,7 +169,7 @@ async function reload() {
       $('login').hidden = true;
       $('work').hidden = false;
       render(data);
-      if (!stage || data.screen.version > stage.screen.version) drawStage(data);
+      if (!stage || data.screen.version >= stage.screen.version) drawStage(data);
       presence(data);
     } while (dirty);
   } catch (e) {
@@ -231,7 +235,12 @@ form('ratio-form', async () => {
   if (!stage || ratio===stage.screen.ratio) return;
   ratioInput.disabled=true;
   try {
-    await api('ratio',{ratio});
+    try {
+      await api('ratio',{ratio,previous:previewBase});
+    } catch(error) {
+      if(error.status===409){cancelRatio();await reload();}
+      throw error;
+    }
     stage.screen={...stage.screen, ratio};
     cancelRatio();
     notice('观众屏画幅已更新');

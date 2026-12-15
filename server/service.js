@@ -227,8 +227,11 @@ export function createDesk({ dir, key, adapter = {}, preparedRows = [] }) {
     }
     if (!authorized(req)) throw error(403, '需要控台权限');
     if (path === '/api/ratio') {
-      const {ratio} = await jsonBody(req);
+      const {ratio, previous} = await jsonBody(req);
       if (!['default', '4:1', '16:9'].includes(ratio)) throw error(400, '请选择受支持的画幅');
+      if (previous !== undefined && previous !== store.screen().ratio) {
+        throw error(409, '其他控台已更改画幅，请重新预览');
+      }
       store.setRatio(ratio);
       broadcast();
       return response(res, 200, {ratio});

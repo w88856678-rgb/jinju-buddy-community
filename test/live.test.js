@@ -244,3 +244,12 @@ test('画幅切换保留现有金句和计时，同步到两块屏并在重启�
   assert.equal((await app.post('ratio',{ratio:'default'})).status,200);
   assert.equal((await app.get('screen')).screen.ratio,'default');
 });
+
+test('旧的画幅预览不能覆盖另一控台的确认结果',async t=>{
+  const app=await venue(t);
+  const before=(await app.get('screen')).screen;
+  assert.equal((await app.post('ratio',{ratio:'4:1',previous:before.ratio})).status,200);
+  assert.equal((await app.post('ratio',{ratio:'16:9',previous:before.ratio})).status,409);
+  assert.equal((await app.get('screen')).screen.ratio,'4:1');
+  assert.equal((await app.post('ratio',{ratio:'16:9',previous:'4:1'})).status,200);
+});
