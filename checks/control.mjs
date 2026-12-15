@@ -1,0 +1,72 @@
+// Run with a local Playwright installation and Chromium. Uses only a temporary, fictional show.
+import {createRequire} from 'node:module';
+import {mkdtemp,rm,readFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {once} from 'node:events';
+import assert from 'node:assert/strict';
+import {createDesk} from '../server/service.js';
+const {chromium}=createRequire(import.meta.url)('playwright');
+const dir=await mkdtemp(join(tmpdir(),'quote-preview-'));
+const desk=createDesk({dir,adapter:{}});
+desk.server.listen(0,'127.0.0.1');
+await once(desk.server,'listening');
+const base='http://127.0.0.1:'+desk.server.address().port;
+let browser;
+try {
+  browser=await chromium.launch({executablePath:process.env.TEST_CHROMIUM || undefined});
+  const ctx=await browser.newContext({reducedMotion:'reduce'});
+  ctx.setDefaultTimeout(5500);
+  const control=await ctx.newPage();
+  const screen=await ctx.newPage();
+  const errors=[];
+  for(const p of [control,screen])p.on('pageerror',e=>errors.push(e.message));
+  await control.goto(base+'/control');await screen.goto(base+'/stage');
+  const el=id=>control.locator('#'+id);
+  const ratio=async(target,width)=>{
+    await target.waitForFunction(r=>{
+      const e=document.querySelector('#scene').getBoundingClientRect();
+      return Math.abs(e.width/e.height-r)<0.02;
+    },width);
+  };
+  await ratio(screen,4);
+  await control.locator('#display-settings summary').click();
+  await el('ratio').selectOption('16:9');
+  await control.waitForFunction(()=>{const box=document.querySelector('iframe').getBoundingClientRect();return box.height>box.width/2});
+  await ratio(screen,4);
+  await el('ratio-reset').click();
+  assert.equal(await el('ratio').inputValue(),'default');
+  await el('ratio').selectOption('16:9');
+  await el('ratio-apply').click();
+  await ratio(screen,16/9);
+  await screen.reload();
+  await ratio(screen,16/9);
+  for(const line of ['水面上的纸船','风里的纸飞机']){
+    await el('draft').fill(line);
+    await el('publish').click();
+    await screen.getByText(line,{exact:true}).waitFor();
+  }
+  await screen.setViewportSize({width:375,height:700});
+  await ratio(screen,16/9);
+  const rect=await screen.locator('.quote div').last().evaluate(e=>[e.scrollWidth,e.clientWidth]);
+  assert.ok(rect[0]<=rect[1]+1);
+  await control.getByText('上屏记录',{exact:true}).click();
+  await el('recap-open').click();
+  const rows=el('recap-list');
+  await rows.locator('textarea').first().waitFor();
+  assert.ok(await el('recap-save').isDisabled());
+  await rows.locator('input').first().check();
+  await rows.locator('textarea').first().fill('纸飞机');
+  await rows.locator('input').last().check();
+  const [dl]=await Promise.all([control.waitForEvent('download'),el('recap-save').click()]);
+  assert.equal(await readFile(await dl.path(),'utf8'),'水面上的纸船\n\n纸飞机\n');
+  await el('recap-close').click();
+  assert.equal(await rows.locator('input').count(),0);
+  assert.equal((await (await fetch(base+'/api/sent-quotes')).json()).items[0].text,'风里的纸飞机');
+  assert.deepEqual(errors,[]);
+  console.log('Preview, ratio, resize and local recap passed.');
+} finally{
+  await browser?.close();
+  await desk.close();
+  await rm(dir,{recursive:true,force:true});
+}
