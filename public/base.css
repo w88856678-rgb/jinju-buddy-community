@@ -416,3 +416,6 @@ output {
 }
 #rehearsal .actions { justify-content: center; flex-wrap: wrap; }
 #rehearsal-reset { margin-top: 14px; }
+#display-settings { margin-top: 12px; }
+#ratio { max-width: 100%; padding: 8px; font: inherit; }
+#ratio-form .actions { margin-top: 0; flex-wrap: wrap; }

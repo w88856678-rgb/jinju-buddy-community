@@ -38,10 +38,30 @@ function node(tag, text) {
 function presence(data) {
   $('presence').textContent = deskConnected ? data.ack + ' / ' + data.screens + ' 屏回执' : '控台正在连接';
 }
+let draftRatio;
+const settings=$('display-settings'), ratioInput=$('ratio');
+function cancelRatio() {
+  draftRatio=undefined;
+  sendPreview();
+}
+ratioInput.onchange=()=>{
+  draftRatio=ratioInput.value;
+  sendPreview();
+};
+$('ratio-reset').onclick=cancelRatio;
+settings.ontoggle=()=>{ if(!settings.open)cancelRatio(); };
 function sendPreview() {
   if (stage) {
     const p = { ...stage, now: stage.now + performance.now() - stage.receivedAt };
-    document.querySelector('iframe').contentWindow?.postMessage(p, location.origin);
+    const frame=document.querySelector('iframe');
+    const current=stage.screen.ratio ?? 'default', ratio=draftRatio ?? current;
+    const value=ratio==='16:9'?'16 / 9':ratio==='4:1'?'4 / 1':'';
+    frame.style.setProperty('--screen-ratio',value);
+    p.screen={...stage.screen,ratio};
+    ratioInput.value=ratio;
+    $('ratio-note').textContent=ratio===current?'与观众屏一致':'仅监看区预览，观众屏未变。';
+    $('ratio-reset').disabled=ratio===current;
+    frame.contentWindow?.postMessage(p, location.origin);
   }
 }
 addEventListener('message', (e) => {
@@ -152,6 +172,7 @@ async function reload() {
     if (e.status === 401) {
       $('login').hidden = false;
       $('rehearsal').open = false;
+      settings.open=false;
       $('work').hidden = true;
     } else message(e);
   } finally {
@@ -204,6 +225,17 @@ form('login-form', async () => {
   $('key').value = '';
   notice();
   await boot();
+});
+form('ratio-form', async () => {
+  const ratio=ratioInput.value;
+  if (!stage || ratio===stage.screen.ratio) return;
+  ratioInput.disabled=true;
+  try {
+    await api('ratio',{ratio});
+    stage.screen={...stage.screen, ratio};
+    cancelRatio();
+    notice('观众屏画幅已更新');
+  } finally { ratioInput.disabled=false; }
 });
 form('paste', async () => {
   const text = $('source').value;

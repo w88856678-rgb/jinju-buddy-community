@@ -85,6 +85,22 @@
               <span id="presence">正在连接</span>
             </div>
             <iframe title="当前观众画面" src="/stage?preview=1"></iframe>
+            <details id="display-settings">
+              <summary>画幅设置</summary>
+              <form id="ratio-form">
+                <label for="ratio">先在监看区试排，确认后才切换观众屏</label>
+                <select id="ratio">
+                  <option value="default">沿用样式表</option>
+                  <option value="4:1">4∶1 条形 LED</option>
+                  <option value="16:9">16∶9 宽屏投影</option>
+                </select>
+                <output id="ratio-note" role="status"></output>
+                <div class="actions">
+                  <button class="primary" id="ratio-apply" type="submit">应用到观众屏</button>
+                  <button id="ratio-reset" type="button">取消预览</button>
+                </div>
+              </form>
+            </details>
             <div class="actions"><button id="hello">打招呼</button><button id="idle">回到待场</button></div>
           </section>
           <section>
