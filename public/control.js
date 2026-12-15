@@ -178,6 +178,7 @@ async function reload() {
       $('login').hidden = false;
       $('rehearsal').open = false;
       settings.open=false;
+      clearRecap();
       $('work').hidden = true;
     } else message(e);
   } finally {
@@ -402,3 +403,69 @@ $('mic').onclick = () => {
 };
 draftChanged();
 void boot();
+
+let recapRequest=0, earlier=null;
+const selectedQuotes=new Map();
+function clearRecap(){
+  recapRequest++;
+  earlier=null;
+  selectedQuotes.clear();
+  $('recap-list').replaceChildren();
+  $('recap').hidden=true;
+  $('recap-save').disabled=true;
+  $('recap-open').hidden=false;
+  $('recap-status').textContent='';
+}
+function countQuotes(){
+  const n=selectedQuotes.size;
+  $('recap-save').disabled=!n;
+  $('recap-status').textContent='已选 '+n+' 句';
+}
+async function moreQuotes(){
+  const request=++recapRequest;
+  $('recap-open').hidden=true;
+  $('recap').hidden=false;
+  $('recap-more').disabled=true;
+  $('recap-more').hidden=false;
+  $('recap-status').textContent='正在读取…';
+  try{
+    const page=await api('sent-quotes'+(earlier?'?before='+earlier:''));
+    if(request!==recapRequest)return;
+    earlier=page.next;
+    for(const entry of page.items){
+      const row=node('div'), choice=node('input'), label=node('label'), edit=node('textarea');
+      choice.type='checkbox';
+      label.append(choice,document.createTextNode(new Date(entry.at).toLocaleString()));
+      edit.rows=2;edit.value=entry.text;edit.maxLength=640;
+      edit.setAttribute('aria-label','导出副本 '+entry.version);
+      const sync=()=>{
+        if(choice.checked && edit.value.trim())selectedQuotes.set(entry.version,edit.value.trim());
+        else selectedQuotes.delete(entry.version);
+        countQuotes();
+      };
+      choice.onchange=edit.oninput=sync;
+      row.append(label,edit);
+      $('recap-list').append(row);
+    }
+    $('recap-more').hidden=earlier===null;
+    countQuotes();
+    if(!$('recap-list').children.length)$('recap-status').textContent='还没有已发送的金句。';
+  }catch{
+    if(request===recapRequest)$('recap-status').textContent='读取失败，请重新登录或重试。';
+  }finally{
+    if(request===recapRequest)$('recap-more').disabled=false;
+  }
+}
+$('recap-open').onclick=$('recap-more').onclick=moreQuotes;
+$('recap-close').onclick=clearRecap;
+$('history').parentElement.ontoggle=e=>{if(!e.target.open)clearRecap()};
+$('recap-save').onclick=()=>{
+  const body=[...selectedQuotes].sort(([a],[b])=>a-b).map(([,s])=>s).join('\n\n');
+  if(!body)return;
+  const link=node('a');
+  link.href=URL.createObjectURL(new Blob([body+'\n'],{type:'text/plain;charset=utf-8'}));
+  link.download='selected-quotes.txt';
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
+window.addEventListener('pagehide',clearRecap);
