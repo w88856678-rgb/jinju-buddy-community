@@ -96,7 +96,7 @@ function quote(stage, switching) {
 }
 async function update(packet) {
   const s = packet.screen;
-  if (!s) return;
+  if (!s || (current && s.version < current.version)) return;
   const ratios = { '4:1': '4 / 1', '16:9': '16 / 9' };
   if (Object.hasOwn(ratios, s.ratio)) scene.style.setProperty('--screen-ratio', ratios[s.ratio]);
   else scene.style.removeProperty('--screen-ratio');

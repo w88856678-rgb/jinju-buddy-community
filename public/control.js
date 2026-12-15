@@ -77,6 +77,7 @@ addEventListener('message', (e) => {
     sendPreview();
 });
 function drawStage(data) {
+  if (stage && data.screen.version < stage.screen.version) return;
   stage = { type: 'stage', screen: data.screen, now: data.now ?? Date.now(), receivedAt: performance.now() };
   sendPreview();
 }
@@ -306,7 +307,7 @@ function id() {
 }
 async function publish(kind, fields = {}) {
   const result = await api('publish', { kind, id: id(), ...fields });
-  drawStage({ screen: result.screen });
+  drawStage(result);
   notice('已发送');
   await reload();
 }

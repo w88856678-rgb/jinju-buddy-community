@@ -294,7 +294,7 @@ export function createDesk({ dir, key, adapter = {}, preparedRows = [] }) {
       const data = await jsonBody(req),
         id = clean(data.id);
       if (!/^[\w-]{8,80}$/.test(id)) throw error(400, '缺少操作编号');
-      if (store.hasCommand(id)) return response(res, 200, { screen: store.screen() });
+      if (store.hasCommand(id)) return response(res, 200, { screen: store.screen(), now:Date.now() });
       const selected =
         data.kind === 'prepared' ? prepared.resolveForSend(data.ref, data.manual === true, data.repeatOf) : null;
       const kind = selected ? 'quote' : data.kind;
@@ -317,7 +317,12 @@ export function createDesk({ dir, key, adapter = {}, preparedRows = [] }) {
         }
         if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password)
           throw error(400, '请输入公开的 HTTP 或 HTTPS 网页链接');
+        const originalVersion = store.screen().version;
         const bytes = await QRCode.toBuffer(url.href, { width: 440, margin: 4, errorCorrectionLevel: 'M' });
+        if (store.hasCommand(id)) return response(res, 200, {screen:store.screen(),now:Date.now()});
+        if (originalVersion !== store.screen().version) {
+          throw error(409, '生成二维码期间现场已切换，请确认当前画面后重试');
+        }
         fields.image = digest(bytes);
         store.storeAsset(fields.image, bytes, 'image/png');
       }
@@ -329,7 +334,7 @@ export function createDesk({ dir, key, adapter = {}, preparedRows = [] }) {
         broadcast();
         deskEvent({ type: 'history' });
       }
-      return response(res, 200, { screen: store.screen() });
+      return response(res, 200, { screen: store.screen(), now:Date.now() });
     }
     throw error(404, '操作不存在');
   }

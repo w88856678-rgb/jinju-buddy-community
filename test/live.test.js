@@ -253,3 +253,21 @@ test('旧的画幅预览不能覆盖另一控台的确认结果',async t=>{
   assert.equal((await app.get('screen')).screen.ratio,'4:1');
   assert.equal((await app.post('ratio',{ratio:'16:9',previous:'4:1'})).status,200);
 });
+
+test('二维码生成期间已经切场，迟到的结果不能盖掉新金句',async t=>{
+  const {default:qr}=await import('qrcode');
+  const app=await venue(t);
+  let started,release;
+  const waiting=new Promise(resolve=>started=resolve);
+  const pending=new Promise(resolve=>release=resolve);
+  t.mock.method(qr,'toBuffer',async()=>{started();await pending;return Buffer.from('stub');});
+  const delayed=app.post('publish',{kind:'qr',url:'https://example.org/end',id:randomUUID()});
+  await waiting;
+  const next=await app.post('publish',{kind:'quote',text:'新的一页',id:randomUUID()});
+  release();
+  assert.equal(next.status,200);
+  assert.equal((await delayed).status,409);
+  const current=await app.get('desk');
+  assert.equal(current.screen.text,'新的一页');
+  assert.equal(current.history.length,1);
+});
