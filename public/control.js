@@ -151,6 +151,7 @@ async function reload() {
   } catch (e) {
     if (e.status === 401) {
       $('login').hidden = false;
+      $('rehearsal').open = false;
       $('work').hidden = true;
     } else message(e);
   } finally {

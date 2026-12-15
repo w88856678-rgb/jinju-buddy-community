@@ -1,3 +1,4 @@
+import { previewText } from '../public/preflight.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -54,4 +55,34 @@ test('同一虚构表格在命令行和浏览器解析库中保留相同的原�
       [1, 3, 5, 6],
     );
   }
+});
+
+test('预览与命令行检查同一批虚构备稿，不向界面传回原话或发言人', () => {
+  const csv = [header, first, '', second, third].join('\n');
+  const data = previewText(csv, 'csv', browserParse);
+  assert.equal(data.groups, 2);
+  assert.equal(data.cards.length, 3);
+  assert.deepEqual(
+    data.cards.map((c) => c.line),
+    [2, 4, 5],
+  );
+  assert.deepEqual(
+    data.cards.map((c) => c.lines),
+    rows.map((r) => r.lines),
+  );
+  assert.ok(data.cards.every((c) => Number.isFinite(c.size)));
+  assert.doesNotMatch(JSON.stringify(data), /主持人|我的习惯是|source_context|match_anchor/);
+  const jsonl = previewText(convert(csv).data, 'jsonl');
+  assert.deepEqual(
+    jsonl.cards.map((c) => c.lines),
+    data.cards.map((c) => c.lines),
+  );
+});
+
+test('检查失败仅返回行号和错误，不显示不完整预览', () => {
+  const data = previewText([header, first, first].join('\n'), 'csv', browserParse);
+  assert.ok(data.errors.length);
+  assert.equal(data.cards, undefined);
+  assert.doesNotMatch(JSON.stringify(data), /主持人|故事/);
+  assert.deepEqual(previewText('', 'jsonl'), { errors: ['未找到备稿'] });
 });

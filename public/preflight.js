@@ -1,6 +1,6 @@
 import { inspectQuote } from './quote-rules.js';
 
-export function checkText(raw, lineAt = (index) => index + 1) {
+export function checkText(raw, lineAt = (index) => index + 1, onValid) {
   const errors = [],
     ids = new Map(),
     slots = new Map(),
@@ -61,8 +61,9 @@ export function checkText(raw, lineAt = (index) => index + 1) {
     const group = groups.get(row.segment_order);
     if (group && group.label !== row.segment) fail(n, '与第 ' + group.line + ' 行的环节名称不一致');
     else if (!group) groups.set(row.segment_order, { label: row.segment, line: n });
+    let fit;
     try {
-      inspectQuote(row);
+      fit = inspectQuote(row);
     } catch (err) {
       fail(
         n,
@@ -70,7 +71,10 @@ export function checkText(raw, lineAt = (index) => index + 1) {
       );
       continue;
     }
-    if (errors.length === before) count++;
+    if (errors.length === before) {
+      count++;
+      onValid?.({ line: n, segment: row.segment, lines: fit.layout.lines, size: fit.layout.size });
+    }
   }
   if (!count && !errors.length) errors.push('未找到备稿');
   return { count, groups: groups.size, errors };
@@ -80,17 +84,17 @@ const names = ['编号', '发言人', '环节', '环节序号', '句序', '优�
 const integer = (text) =>
   /^[1-9][0-9]*$/u.test(text) && Number.isSafeInteger(Number(text)) ? Number(text) : null;
 
-export function convertCsv(raw, parse) {
+function inspectCsv(raw, parse, onValid) {
   let rows;
   try {
     rows = parse(raw, { bom: true, skip_empty_lines: true, trim: true, info: true });
   } catch (err) {
     // Parser exceptions can contain entire source records.
-    throw Error('第 ' + (err.lines || 1) + ' 行附近的列数或引号不匹配');
+    return { errors: ['第 ' + (err.lines || 1) + ' 行附近的列数或引号不匹配'] };
   }
   const header = rows.shift()?.record;
   if (header?.length !== names.length || !names.every((name) => header.includes(name))) {
-    throw Error('请使用模板中的全部十列，不要添加、重复或省略列名');
+    return { errors: ['请使用模板中的全部十列，不要添加、重复或省略列名'] };
   }
   const lineNumbers = [];
   const data =
@@ -114,7 +118,19 @@ export function convertCsv(raw, parse) {
         });
       })
       .join('\n') + '\n';
-  const report = checkText(data, (i) => lineNumbers[i]);
+  return { data, ...checkText(data, (i) => lineNumbers[i], onValid) };
+}
+
+export function convertCsv(raw, parse) {
+  const report = inspectCsv(raw, parse);
   if (report.errors.length) throw Error(report.errors.join('\n'));
-  return { data, count: report.count, groups: report.groups };
+  return { data: report.data, count: report.count, groups: report.groups };
+}
+
+export function previewText(raw, format, parse) {
+  const cards = [];
+  const append = (card) => cards.push(card);
+  const report = format === 'csv' ? inspectCsv(raw, parse, append) : checkText(raw, undefined, append);
+  if (report.errors.length) return { errors: report.errors };
+  return { cards, groups: report.groups, errors: [] };
 }

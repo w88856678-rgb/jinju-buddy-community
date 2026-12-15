@@ -1,0 +1,83 @@
+const el = (name) => document.getElementById('rehearsal-' + name);
+const panel = document.getElementById('rehearsal');
+let worker,
+  index = 0,
+  cards = [];
+
+function clearPreview(resetFile = true) {
+  worker?.terminate();
+  worker = undefined;
+  cards = [];
+  index = 0;
+  if (resetFile) el('file').value = '';
+  for (const name of ['screen', 'source', 'index', 'errors', 'status']) el(name).replaceChildren();
+  for (const name of ['result', 'errors', 'reset']) el(name).hidden = true;
+}
+
+function showCard(next) {
+  if (next < 0 || next >= cards.length) return;
+  index = next;
+  const card = cards[index];
+  el('source').textContent = '第 ' + card.line + ' 行 · ' + card.segment;
+  const text = document.createElement('div');
+  text.textContent = card.lines.join('\n');
+  text.style.fontSize = (card.size / 512) * 100 + 'cqw';
+  el('screen').replaceChildren(text);
+  el('index').textContent = index + 1 + ' / ' + cards.length;
+  el('back').disabled = index === 0;
+  el('next').disabled = index + 1 === cards.length;
+  el('result').hidden = false;
+}
+
+function finish({ errors, groups, cards: preview }) {
+  worker?.terminate();
+  worker = undefined;
+  if (errors.length) {
+    const visible = errors.slice(0, 50);
+    el('status').textContent =
+      '发现 ' + errors.length + ' 处问题' + (errors.length > 50 ? '，仅列前 50 处' : '') + '。请修正后重选文件。';
+    for (const error of visible) {
+      const li = document.createElement('li');
+      li.textContent = error;
+      el('errors').append(li);
+    }
+    el('errors').hidden = false;
+    return;
+  }
+  cards = preview;
+  el('status').textContent = '检查通过 · ' + groups + ' 个环节，' + cards.length + ' 条备稿。仅预览。';
+  showCard(0);
+}
+
+el('file').onclick = () => clearPreview();
+el('file').onchange = (event) => {
+  const file = event.target.files?.[0];
+  clearPreview(false);
+  if (!file) return;
+  el('reset').hidden = false;
+  if (!/\.(csv|jsonl)$/i.test(file.name) || file.size > 2 * 1024 * 1024) {
+    return finish({ errors: ['请选择不超过 2 MB 的 .csv 或 .jsonl 文件。'] });
+  }
+  el('status').textContent = '正在本地检查…';
+  const failed = () => finish({ errors: ['预览无法运行，请更新浏览器或使用命令行自检。'] });
+  try {
+    const active = new Worker(new URL('./rehearsal-worker.js', import.meta.url), { type: 'module' });
+    worker = active;
+    active.onmessage = ({ data }) => {
+      if (worker === active) finish(data);
+    };
+    active.onerror = active.onmessageerror = () => {
+      if (worker === active) failed();
+    };
+    active.postMessage(file);
+  } catch {
+    failed();
+  }
+};
+el('back').onclick = () => showCard(index - 1);
+el('next').onclick = () => showCard(index + 1);
+el('reset').onclick = () => clearPreview();
+panel.ontoggle = () => {
+  if (!panel.open) clearPreview();
+};
+window.addEventListener('pagehide', () => clearPreview());

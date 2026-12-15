@@ -383,3 +383,36 @@ output {
     animation: none !important;
   }
 }
+
+#rehearsal {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#rehearsal p { margin: 12px 0; font-size: 0.91rem; }
+#rehearsal-file { margin-top: 8px; }
+#rehearsal-errors {
+  color: #81381b;
+  max-height: 13rem;
+  overflow: auto;
+  padding-left: 24px;
+}
+#rehearsal-screen {
+  container-type: inline-size;
+  aspect-ratio: var(--screen-ratio);
+  margin-top: 8px;
+  border-radius: 8px;
+  background: #143e35;
+  display: grid;
+  place-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  color: #fffef9;
+}
+#rehearsal-screen > div {
+  max-width: 100%;
+  white-space: pre-line;
+  line-height: 1.25;
+  text-align: center;
+  font-weight: 700;
+}
+#rehearsal .actions { justify-content: center; flex-wrap: wrap; }
+#rehearsal-reset { margin-top: 14px; }

@@ -15,6 +15,11 @@ const staticFiles = new Set([
   'stage.html',
   'base.css',
   'control.js',
+  'rehearsal.js',
+  'rehearsal-worker.js',
+  'preflight.js',
+  'quote-rules.js',
+  'csv-sync.js',
   'stage.js',
   'socket.js',
   'pcm-worklet.js',
@@ -182,7 +187,8 @@ export function createDesk({ dir, key, adapter = {}, preparedRows = [] }) {
       const file =
         { '/': 'control.html', '/control': 'control.html', '/stage': 'stage.html' }[path] || path.slice(1);
       if (!staticFiles.has(file)) throw error(404, '页面不存在');
-      const bytes = await readFile(new URL(file, publicDir));
+      const source = file === 'csv-sync.js' ? import.meta.resolve('csv-parse/browser/esm/sync') : file;
+      const bytes = await readFile(new URL(source, publicDir));
       res.writeHead(200, {
         'Content-Type': mime[file.split('.').pop()],
         'Cache-Control': 'no-cache',

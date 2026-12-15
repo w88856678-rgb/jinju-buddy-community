@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { createDesk } from '../server/service.js';
 import { loadPrepared } from '../server/prepared.js';
 import { checkFile } from '../scripts/check-prepared.mjs';
+import { importCsv } from '../scripts/import-prepared.mjs';
 
 const file = (name) => fileURLToPath(new URL('../examples/prepared/' + name + '.jsonl', import.meta.url));
 async function sandbox(t) {
@@ -17,15 +18,35 @@ async function sandbox(t) {
   return dir;
 }
 
-for (const name of ['annual', 'panel', 'volunteer']) {
+for (const name of ['annual', 'panel', 'volunteer', 'template']) {
   test(name + ' · 逐条验证原话匹配、人工确认和观众端画面', async (t) => {
-    assert.deepEqual(checkFile(file(name)), { count: 6, groups: 3, errors: [] });
-    const preparedRows = loadPrepared(file(name));
+    let input = file(name);
+    if (name === 'template') {
+      input = join(await sandbox(t), 'converted.jsonl');
+      importCsv(new URL('../examples/prepared/template.csv', import.meta.url), input);
+    }
+    const expected = name === 'template' ? { count: 3, groups: 2 } : { count: 6, groups: 3 };
+    assert.deepEqual(checkFile(input), { ...expected, errors: [] });
+    const preparedRows = loadPrepared(input);
     const desk = createDesk({ dir: await sandbox(t), preparedRows, adapter: {} });
     desk.server.listen(0, '127.0.0.1');
     await once(desk.server, 'listening');
     try {
       const root = 'http://127.0.0.1:' + desk.server.address().port + '/api/';
+      if (name === 'template') {
+        for (const module of [
+          'rehearsal.js',
+          'rehearsal-worker.js',
+          'preflight.js',
+          'csv-sync.js',
+          'quote-rules.js',
+        ]) {
+          const asset = await fetch(new URL('/' + module, root));
+          assert.equal(asset.status, 200, module);
+          assert.match(asset.headers.get('content-type'), /javascript/);
+          await asset.arrayBuffer();
+        }
+      }
       async function api(route, data) {
         const response = await fetch(
           root + route,

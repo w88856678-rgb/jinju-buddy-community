@@ -6,6 +6,7 @@
     <title>金句 Buddy · 现场控台</title>
     <link rel="stylesheet" href="/base.css" />
     <script type="module" src="/control.js"></script>
+    <script type="module" src="/rehearsal.js"></script>
   </head>
   <body class="desk">
     <header class="top">
@@ -45,6 +46,24 @@
               ><button>提取候选</button>
             </form>
           </section>
+          <details id="rehearsal">
+            <summary>开场前检查备稿</summary>
+            <p>仅在本页预览，不上传文件、不替换现场备稿，也不会上屏。收起即清除。</p>
+            <label for="rehearsal-file">选择 UTF-8 的 CSV 或 JSONL 文件，最大 2 MB</label>
+            <input id="rehearsal-file" type="file" accept=".csv,.jsonl" />
+            <p id="rehearsal-status" role="status"></p>
+            <ul id="rehearsal-errors" hidden></ul>
+            <div id="rehearsal-result" hidden>
+              <small id="rehearsal-source"></small>
+              <div id="rehearsal-screen" aria-label="当前备稿排版预览" aria-live="polite"></div>
+              <div class="actions">
+                <button type="button" id="rehearsal-back">上一条</button>
+                <output id="rehearsal-index"></output>
+                <button type="button" id="rehearsal-next">下一条</button>
+              </div>
+            </div>
+            <button type="button" id="rehearsal-reset" hidden>清除预览</button>
+          </details>
           <section id="prep" hidden>
             <div class="heading">
               <h2>本环节备稿</h2>
