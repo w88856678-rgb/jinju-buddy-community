@@ -226,3 +226,21 @@ test('设置口令后，未登录的控台读不到逐字稿，观众仍可看�
     200,
   );
 });
+
+test('画幅切换保留现有金句和计时，同步到两块屏并在重启后恢复', async t => {
+  const app=await venue(t);
+  const screens=[await app.wire('stage'),await app.wire('stage')];
+  try {
+    await app.post('publish',{kind:'quote',id:randomUUID(),text:'一起读书'});
+    const before=(await app.get('screen')).screen;
+    assert.equal((await app.post('ratio',{ratio:'16:9'})).status,200);
+    for (const s of screens) await until(()=>s.log.some(packet=>packet.screen?.ratio==='16:9'));
+    assert.deepEqual((await app.get('screen')).screen,{...before,ratio:'16:9'});
+    assert.equal((await app.post('ratio',{ratio:'1:0'})).status,400);
+    assert.equal((await app.get('desk')).history.length,1);
+  } finally { screens.forEach(s=>s.ws.close()); }
+  await app.restart();
+  assert.equal((await app.get('screen')).screen.ratio,'16:9');
+  assert.equal((await app.post('ratio',{ratio:'default'})).status,200);
+  assert.equal((await app.get('screen')).screen.ratio,'default');
+});

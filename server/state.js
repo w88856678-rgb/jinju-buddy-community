@@ -12,14 +12,16 @@ export function openStore(dir) {
     CREATE TABLE IF NOT EXISTS transcript (id INTEGER PRIMARY KEY, speaker TEXT NOT NULL, text TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS cards (id INTEGER PRIMARY KEY, segment INTEGER NOT NULL, text TEXT NOT NULL, source TEXT NOT NULL, method TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS commands (id TEXT PRIMARY KEY, version INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS display_settings (id INTEGER PRIMARY KEY CHECK(id=1), ratio TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS history (version INTEGER PRIMARY KEY, kind TEXT NOT NULL, at INTEGER NOT NULL, label TEXT NOT NULL);`);
   const row = () => db.prepare('SELECT * FROM state WHERE id=1').get();
   function screen() {
     const r = row();
-    return { ...JSON.parse(r.stage), artwork: r.artwork };
+    const pref = db.prepare('SELECT ratio FROM display_settings WHERE id=1').get();
+    return { ...JSON.parse(r.stage), artwork: r.artwork, ratio: pref?.ratio ?? 'default' };
   }
   function put(stage) {
-    const { artwork, ...display } = stage;
+    const { artwork, ratio, ...display } = stage;
     db.prepare('UPDATE state SET stage=? WHERE id=1').run(JSON.stringify(display));
   }
   return {
@@ -31,6 +33,9 @@ export function openStore(dir) {
     },
     storeAsset(hash, bytes, mime) {
       db.prepare('INSERT OR IGNORE INTO assets VALUES(?,?,?)').run(hash, bytes, mime);
+    },
+    setRatio(value) {
+      db.prepare('INSERT OR REPLACE INTO display_settings(id,ratio) VALUES(1,?)').run(value);
     },
     setArtwork(hash) {
       db.prepare('UPDATE state SET artwork=? WHERE id=1').run(hash);

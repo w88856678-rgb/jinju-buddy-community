@@ -226,6 +226,13 @@ export function createDesk({ dir, key, adapter = {}, preparedRows = [] }) {
       );
     }
     if (!authorized(req)) throw error(403, '需要控台权限');
+    if (path === '/api/ratio') {
+      const {ratio} = await jsonBody(req);
+      if (!['default', '4:1', '16:9'].includes(ratio)) throw error(400, '请选择受支持的画幅');
+      store.setRatio(ratio);
+      broadcast();
+      return response(res, 200, {ratio});
+    }
     if (path === '/api/artwork') {
       const source = await body(req, 4 * 1024 * 1024);
       let out;
