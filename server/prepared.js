@@ -1,27 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { layout as candidateLayout } from './layout.js';
-import { decimal, isCorrection, startsQualification } from './speech-cues.js';
+import { inspectQuote, normalize } from '../public/quote-rules.js';
+import { isCorrection, startsQualification } from './speech-cues.js';
 const reported =
   /(?:他|她|他们|对方|有人|[\p{Script=Han}]{2,6}(?:老师|学长))可能(?:会)?(?:说|问)|(?:假如|假设|如果)(?:换作|我是|我扮演)|(?:转述|引用|模仿)(?:一下)?(?:他|她|对方|前面|一位)|(?:按照|转述)(?:对方|他人)的(?:说法|看法)/u;
 
 const reject = () => {
   throw Object.assign(new Error('环节或原话已更新，请按最新候选发送。'), { status: 409 });
 };
-const normalize = (value) =>
-  value
-    .normalize('NFKC')
-    .toLowerCase()
-    .replace(/(?<=\d)\.(?=\d)/gu, '点')
-    .replace(/(?<=\d),(?=\d{3}(?:\D|$))/gu, '')
-    .replace(/百分之([零〇两一二三四五六七八九十百千万亿]+)/gu, (_, n) => decimal(n) + '百分比')
-    .replace(/百分之(\d+(?:点\d+)?)/gu, '$1百分比')
-    .replace(/(?<=\d)%/gu, '百分比')
-    .replace(
-      /[〇零一二两三四五六七八九十百千万亿]+(?=[多余]?(?:年|月|天|人|位|名|个|元|块|次|户|秒|岁|家|件|公里|%))/gu,
-      decimal,
-    )
-    .replace(/[\s\p{P}\p{S}]/gu, '');
 const grams = (text) =>
   new Set(Array.from({ length: Math.max(0, text.length - 1) }, (_, i) => text.slice(i, i + 2)));
 function coverage(pattern, spoken) {
@@ -86,12 +72,7 @@ function contradicts(earlier, now) {
   );
 }
 function compile(row) {
-  const text = row.lines.join('\n'),
-    layout = candidateLayout(text);
-  if (!layout || layout.lines.join('\n') !== text) throw Error('备稿断行不适合 LED');
-  const anchor = normalize(row.match_anchor),
-    context = normalize(row.source_context);
-  if (!anchor || !context.includes(anchor)) throw Error('备稿缺少有效原话');
+  const { text, layout, anchor, context } = inspectQuote(row);
   const pieces = row.source_context
     .split(/[，,。；;？！!?：:\n]/u)
     .map(normalize)

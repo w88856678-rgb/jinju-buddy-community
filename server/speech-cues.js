@@ -36,24 +36,4 @@ export function unfinished(text) {
     (condition.test(clause) && !onlyCount && !consequence.test(clause) && !/[？?]$/u.test(text))
   );
 }
-const digits = '零一二三四五六七八九';
-export function decimal(token) {
-  let total = 0,
-    section = 0,
-    digit = 0;
-  const units = { 十: 10, 百: 100, 千: 1000, 万: 10000, 亿: 100000000 };
-  token = token.replace(/两/gu, '二').replace(/〇/gu, '零');
-  if (![...token].some((c) => units[c])) return [...token].map((c) => digits.indexOf(c)).join('');
-  for (const c of token) {
-    const unit = units[c];
-    if (!unit) digit = digits.indexOf(c);
-    else if (unit < 10000) {
-      section += (digit || 1) * unit;
-      digit = 0;
-    } else {
-      total += (section + digit || 1) * unit;
-      section = digit = 0;
-    }
-  }
-  return String(total + section + digit);
-}
+export { decimal } from '../public/quote-rules.js';
