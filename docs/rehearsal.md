@@ -46,3 +46,7 @@ node scripts/check-prepared.mjs private/prepared.jsonl
 ## 验证彩排流程
 
 `npm test` 会在本机临时目录中启动测试服务，逐条核验三套示例的 18 段原话。测试在匹配后检查画面版本保持不变，模拟工作人员确认后再核对观众端返回的文字。要单独运行这组测试，可执行 `node --test test/prepared-examples.test.js`。
+
+## 分页核对已发送金句
+
+已登录的控台可以读取 `GET /api/sent-quotes`。按版本号从新到旧返回最多 50 句。若 next 有值，在下次请求加 `?before=` 和该数值，直到 next 为空。返回内容只含版本号、发送时间和金句，排除候选、逐字稿和发言人字段。此记录表示控台已经发送，不能代替观众屏的实际回执。

@@ -52,6 +52,11 @@ export function openStore(dir) {
       const add = db.prepare('INSERT INTO cards(segment,text,source,method) VALUES(?,?,?,?)');
       for (const c of cards) add.run(segment, c.text, c.source, c.method);
     },
+    sentQuotes(before) {
+      return db.prepare(
+        "SELECT version, at, label AS text FROM history WHERE kind='quote' AND version < ? ORDER BY version DESC LIMIT 51"
+      ).all(before);
+    },
     desk() {
       return {
         transcript: db

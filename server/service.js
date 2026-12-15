@@ -161,6 +161,15 @@ export function createDesk({ dir, key, adapter = {}, preparedRows = [] }) {
       method = req.method;
     if (method === 'GET') {
       if (path === '/api/screen') return response(res, 200, { screen: store.screen(), now: Date.now() });
+      if (path === '/api/sent-quotes') {
+        if (!authorized(req)) throw error(401, '请输入控台口令');
+        const params=new URL(req.url,'http://localhost').searchParams;
+        const before=Number(params.get('before') ?? Number.MAX_SAFE_INTEGER);
+        if (!Number.isSafeInteger(before) || before<1) throw error(400,'分页位置无效');
+        const rows=store.sentQuotes(before);
+        const items=rows.slice(0,50);
+        return response(res,200,{items, next:rows.length>50 ? items.at(-1).version : null});
+      }
       if (path === '/api/desk') {
         if (!authorized(req)) throw error(401, '请输入控台口令');
         return response(res, 200, {

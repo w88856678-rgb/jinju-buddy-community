@@ -271,3 +271,24 @@ test('二维码生成期间已经切场，迟到的结果不能盖掉新金句',
   assert.equal(current.screen.text,'新的一页');
   assert.equal(current.history.length,1);
 });
+
+test('上屏记录只列已发布金句，跨页不重复，不返回其他发言或署名',async t=>{
+  const app=await venue(t);
+  const secured=await venue(t,{}, {key:'fixture-only'});
+  assert.equal((await fetch(secured.url+'/api/sent-quotes')).status,401);
+  assert.equal((await fetch(app.url+'/api/sent-quotes?before=-5')).status,400);
+  await app.post('transcript',{speaker:'虚构发言人',text:'没有上屏的内容'});
+  for(let i=1;i<=51;i++){
+    const result=await app.post('publish',{kind:'quote',text:'春日读书会',id:randomUUID()});
+    assert.equal(result.status,200);
+  }
+  await app.post('publish',{kind:'idle',id:randomUUID()});
+  const first=await app.get('sent-quotes');
+  assert.equal(first.items.length,50);
+  assert.deepEqual(Object.keys(first.items[0]).sort(),['at','text','version']);
+  await app.post('publish',{kind:'quote',text:'临时插入',id:randomUUID()});
+  const rest=await app.get('sent-quotes?before='+first.next);
+  assert.equal(rest.next,null);
+  assert.deepEqual(rest.items.map(r=>r.version),[1]);
+  assert.doesNotMatch(JSON.stringify([first,rest]),/临时插入|没有上屏|发言人|待场/);
+});
