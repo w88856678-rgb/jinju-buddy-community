@@ -41,11 +41,67 @@ try {
   await ratio(screen,16/9);
   await screen.reload();
   await ratio(screen,16/9);
-  for(const line of ['水面上的纸船','风里的纸飞机']){
+  // Simulate a second projector tab that has rendered while hidden.
+  const second = await ctx.newPage();
+  second.on('pageerror', e => errors.push(e.message));
+  await second.addInitScript(() => {
+    window.hiddenForTest = true;
+    Object.defineProperty(document, 'hidden', {get: () => window.hiddenForTest});
+    const Socket = window.WebSocket;
+    window.WebSocket = class extends Socket {
+      constructor(...args) {
+        super(...args);
+        window.projector = this;
+        window.sessions = (window.sessions || 0) + 1;
+      }
+    };
+  });
+  const setHidden = hidden => second.evaluate(value => {
+    window.hiddenForTest = value;
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+  const frames = () => second.evaluate(() => new Promise(resolve =>
+    requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))));
+  const presence = text => control.waitForFunction(
+    expected => document.querySelector('#presence').textContent === expected, text,
+  );
+  await second.goto(base + '/stage');
+  await presence('1 / 2 屏回执');
+  for (const line of ['水面上的纸船', '风里的纸飞机']) {
     await el('draft').fill(line);
     await el('publish').click();
-    await screen.getByText(line,{exact:true}).waitFor();
+    await screen.getByText(line, {exact:true}).waitFor();
+    await second.getByText(line, {exact:true}).waitFor();
+    await frames();
+    await presence('1 / 2 屏回执');
   }
+  await setHidden(false);
+  await presence('2 / 2 屏回执');
+  await setHidden(true);
+  await second.evaluate(() => window.projector.close());
+  await second.waitForFunction(() => window.sessions > 1 && window.projector.readyState === 1);
+  await frames();
+  await presence('1 / 2 屏回执');
+  await setHidden(false);
+  await presence('2 / 2 屏回执');
+  assert.equal(await second.locator('#lines').innerText(), '风里的纸飞机');
+  // Simulate timers suspended in a background tab past the quote deadline.
+  await setHidden(true);
+  await second.evaluate(() => window.projector.close());
+  await second.waitForFunction(() => window.sessions > 2 && window.projector.readyState === 1);
+  await frames();
+  await presence('1 / 2 屏回执');
+  await second.evaluate(() => {
+    const now = performance.now.bind(performance);
+    performance.now = () => now() + 11000;
+  });
+  await setHidden(false);
+  await frames();
+  assert.equal(await second.locator('#lines').innerText(), '');
+  assert.equal((await (await fetch(base + '/api/desk')).json()).ack, 1);
+  await second.close();
+  await presence('1 / 1 屏回执');
+  console.log('Hidden projector, latest scene, reconnect and visibility acknowledgments passed.');
   await screen.setViewportSize({width:375,height:700});
   await ratio(screen,16/9);
   const rect=await screen.locator('.quote div').last().evaluate(e=>[e.scrollWidth,e.clientWidth]);

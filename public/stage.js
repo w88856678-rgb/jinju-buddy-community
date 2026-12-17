@@ -10,7 +10,7 @@ const ctx = document.createElement('canvas').getContext('2d'),
   family = getComputedStyle(scene).fontFamily;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 let current,
-  drawn = -1,
+  readyVersion = -1,
   art,
   sequence = 0,
   timer,
@@ -20,6 +20,7 @@ let current,
   send = () => {};
 const serverTime = () => performance.now() + nowOffset;
 function idle() {
+  readyVersion = -1;
   sequence++;
   clearTimeout(reveal);
   scene.dataset.kind = 'idle';
@@ -54,12 +55,23 @@ function setArtwork(hash) {
       }
     });
 }
+function expired(stage, elapsed) {
+  return (stage.kind === 'quote' && elapsed >= 10000) || (stage.kind === 'hello' && elapsed >= 1800);
+}
 function ack(version) {
+  // A scene can finish rendering while the tab is hidden. Retry on visibility,
+  // but never report an older render or an ending that is still decoding.
+  readyVersion = version;
+  if (document.hidden || !connected) return;
+  const seq = sequence;
   requestAnimationFrame(() =>
     requestAnimationFrame(() => {
-      if (document.hidden || !connected || current?.version !== version || scene.dataset.kind !== current.kind)
+      if (seq !== sequence || document.hidden || !connected ||
+          current?.version !== version || scene.dataset.kind !== current.kind) return;
+      if (expired(current, serverTime() - current.publishedAt)) {
+        idle();
         return;
-      drawn = version;
+      }
       send({ ack: version });
     }),
   );
@@ -103,19 +115,19 @@ async function update(packet) {
   nowOffset = packet.now - performance.now();
   setArtwork(s.artwork);
   if (current && s.version === current.version) {
-    if (drawn === s.version) ack(s.version);
+    if (readyVersion === s.version) ack(s.version);
     return;
   }
   const previous = scene.dataset.kind;
   current = s;
-  drawn = -1;
+  readyVersion = -1;
   sequence++;
   const seq = sequence;
   clearTimeout(timer);
   clearTimeout(reveal);
   ending.hidden = true;
   const elapsed = Math.max(0, serverTime() - s.publishedAt);
-  if ((s.kind === 'quote' && elapsed >= 10000) || (s.kind === 'hello' && elapsed >= 1800)) {
+  if (expired(s, elapsed)) {
     idle();
     return;
   }
@@ -166,11 +178,12 @@ if (preview) {
     $('connection').hidden = ok;
     $('connection').textContent = '正在重连现场';
     if (ok) {
+      sequence++;
       current = undefined;
-      drawn = -1;
+      readyVersion = -1;
     }
   });
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && drawn >= 0) ack(drawn);
+    if (!document.hidden && readyVersion >= 0) ack(readyVersion);
   });
 }
