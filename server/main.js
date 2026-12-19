@@ -5,9 +5,17 @@ import { createDesk } from './service.js';
 
 const host = process.env.HOST || '127.0.0.1';
 const port = Number(process.env.PORT || 4178);
+let preparedRows;
+try {
+  preparedRows = loadPrepared(process.env.BUDDY_PREPARED_FILE);
+} catch (error) {
+  console.error('备稿检查未通过，未启动现场服务。');
+  console.error(error.message);
+  process.exit(1);
+}
 const adapter = process.env.BUDDY_ADAPTER ? await import(pathToFileURL(resolve(process.env.BUDDY_ADAPTER))) : {};
 const desk = createDesk({
-  preparedRows: loadPrepared(process.env.BUDDY_PREPARED_FILE),
+  preparedRows,
   dir: resolve(process.env.BUDDY_DATA_DIR || 'data'),
   key: process.env.BUDDY_OPERATOR_KEY,
   adapter,

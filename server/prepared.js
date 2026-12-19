@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { parsePreparedText } from '../public/preflight.js';
 import { inspectQuote, normalize } from '../public/quote-rules.js';
 import { isCorrection, startsQualification } from './speech-cues.js';
 const reported =
@@ -151,11 +152,15 @@ function grade(card, spoken, newest) {
 
 export function loadPrepared(file) {
   if (!file) return [];
-  return readFileSync(file, 'utf8')
-    .trim()
-    .split(/\r?\n/u)
-    .filter(Boolean)
-    .map((s) => JSON.parse(s));
+  let raw;
+  try {
+    raw = new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(file));
+  } catch (err) {
+    throw Error(err.code === 'ERR_ENCODING_INVALID_ENCODED_DATA'
+      ? '备稿编码有误，请另存为 UTF-8'
+      : '无法读取备稿，请检查文件路径与权限');
+  }
+  return parsePreparedText(raw);
 }
 export class PreparedDesk {
   constructor(rows, savedRoute, notify) {

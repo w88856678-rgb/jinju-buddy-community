@@ -65,3 +65,35 @@ test('命令行批量检查会报告文件和行号，失败时返回非零状�
   assert.ok(!result.stderr.includes(a.source_context));
   assert.match(result.stdout, /6 条备稿/);
 });
+
+test('服务与预检一致，拒绝空文件、损坏编码和整批中的冲突记录', async t => {
+  const path = join(await sandbox(t), 'example.jsonl');
+  const [one, two] = loadPrepared(file('annual'));
+  assert.deepEqual(loadPrepared(), []);
+  await writeFile(path, '  \r\n');
+  assert.throws(() => loadPrepared(path), /未找到备稿/);
+  await writeFile(path, Buffer.from([0xff]));
+  assert.throws(() => loadPrepared(path), /UTF-8/);
+  const conflict = { ...two, id: ' ' + one.id + ' ' };
+  await writeFile(path, '\ufeff\n' + [one, conflict].map(r => JSON.stringify(r)).join('\r\n'));
+  const report = checkFile(path);
+  assert.match(report.errors[0], /第 3 行.*第 2 行/);
+  assert.throws(() => loadPrepared(path), err => err.message === report.errors.join('\n'));
+  await writeFile(path, '\ufeff' + [one, two].map(r => JSON.stringify(r)).join('\r\n'));
+  assert.deepEqual(loadPrepared(path), [one, two]);
+});
+
+test('启动时只打印错误位置，不回显损坏的备稿、文件名或堆栈', async t => {
+  const dir = await sandbox(t);
+  const path = join(dir, 'draft-not-for-display.jsonl');
+  const main = fileURLToPath(new URL('../server/main.js', import.meta.url));
+  await writeFile(path, '\nSYNTHETIC-PHRASE-DO-NOT-PRINT');
+  const result = spawnSync(process.execPath, [main], {
+    cwd: dir, timeout: 5000, encoding: 'utf8',
+    env: { PORT: '0', BUDDY_PREPARED_FILE: path, BUDDY_DATA_DIR: join(dir, 'live') },
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /第 2 行/);
+  assert.doesNotMatch(result.stderr, /SYNTHETIC|draft-not-for-display|SyntaxError|main\.js/);
+  assert.equal(result.stdout, '');
+});

@@ -1,13 +1,13 @@
 import { inspectQuote } from './quote-rules.js';
 
-export function checkText(raw, lineAt = (index) => index + 1, onValid) {
+function inspectText(raw, lineAt = (index) => index + 1, onValid, acceptRow) {
   const errors = [],
     ids = new Map(),
     slots = new Map(),
     groups = new Map();
   let count = 0;
   const fail = (n, msg) => errors.push('第 ' + n + ' 行 · ' + msg);
-  // Trim at the file boundaries as loadPrepared does, keeping original line numbers.
+  // Keep physical line numbers, including padding at the file boundaries.
   const lines = raw.split(/\r?\n/u);
   const first = lines.findIndex((s) => s.trim());
   const last = lines.findLastIndex((s) => s.trim());
@@ -73,11 +73,29 @@ export function checkText(raw, lineAt = (index) => index + 1, onValid) {
     }
     if (errors.length === before) {
       count++;
+      acceptRow?.(row);
       onValid?.({ line: n, segment: row.segment, lines: fit.layout.lines, size: fit.layout.size });
     }
   }
   if (!count && !errors.length) errors.push('未找到备稿');
   return { count, groups: groups.size, errors };
+}
+
+export function checkText(raw, lineAt, onValid) {
+  return inspectText(raw, lineAt, onValid);
+}
+
+// Unlike the preview, the live desk needs the original records. Release them
+// only after the entire file passes the same checks, without a second parse.
+export function parsePreparedText(raw) {
+  const rows = [];
+  const { errors } = inspectText(raw, undefined, undefined, row => rows.push(row));
+  if (errors.length) {
+    const summary = errors.slice(0, 50);
+    if (errors.length > summary.length) summary.push('另有 ' + (errors.length - summary.length) + ' 处错误');
+    throw Error(summary.join('\n'));
+  }
+  return rows;
 }
 
 const names = ['编号', '发言人', '环节', '环节序号', '句序', '优先级', '第一行', '第二行', '匹配片段', '原话'];
