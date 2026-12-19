@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, writeFileSync, rmSync, readdirSync } from 'node:fs';
+import fs, { mkdtempSync, readFileSync, writeFileSync, rmSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { convert, importCsv } from '../scripts/import-prepared.mjs';
@@ -44,4 +44,26 @@ test('备稿可直接加载，失败不覆盖旧文件、不留临时备稿', (t
   assert.throws(() => importCsv(bad, out), /未找到/);
   assert.equal(readFileSync(out, 'utf8'), data);
   assert.equal(readdirSync(dir).length, 2);
+});
+
+test('写入中断时删除半份临时备稿，保留目录中的旧文件并可重试', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'import-retry-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const previous = join(dir, 'previous.jsonl');
+  const target = join(dir, 'next.jsonl');
+  writeFileSync(previous, 'original');
+  const write = t.mock.method(fs, 'writeFileSync', (fd, data) => {
+    writeFileSync(fd, data.slice(0, 7));
+    throw Error('simulated interruption');
+  });
+  try {
+    assert.throws(() => importCsv(input, target), /无法写入/);
+  } finally {
+    write.mock.restore();
+  }
+  assert.deepEqual(readdirSync(dir), ['previous.jsonl']);
+  assert.equal(readFileSync(previous, 'utf8'), 'original');
+  assert.equal(importCsv(input, target).count, 3);
+  assert.equal(loadPrepared(target).length, 3);
+  assert.deepEqual(readdirSync(dir).sort(), ['next.jsonl', 'previous.jsonl']);
 });

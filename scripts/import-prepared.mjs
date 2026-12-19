@@ -1,5 +1,5 @@
 import { parse } from 'csv-parse/sync';
-import { readFileSync, writeFileSync, linkSync, unlinkSync } from 'node:fs';
+import fs, { readFileSync, openSync, closeSync, linkSync, unlinkSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
@@ -17,16 +17,32 @@ export function importCsv(input, output) {
   const { data, count, groups } = convert(raw);
   // Link a complete file into place. A pre-existing path is never replaced.
   const temp = output + '.' + randomUUID() + '.tmp';
-  let created = false;
+  let created = false, published = false;
   try {
-    writeFileSync(temp, data, { flag: 'wx', mode: 0o600 });
+    // Opening and writing separately lets us clean up even on a partial write.
+    const fd = openSync(temp, 'wx', 0o600);
     created = true;
+    try {
+      fs.writeFileSync(fd, data);
+    } finally {
+      closeSync(fd);
+    }
     linkSync(temp, output);
+    published = true;
   } catch (err) {
     if (err.code === 'EEXIST') throw Error('输出文件已存在，请另选文件名');
     throw Error('无法写入文件，请确认目标目录存在、可写且支持硬链接');
   } finally {
-    if (created) unlinkSync(temp);
+    if (created) {
+      try {
+        unlinkSync(temp);
+      } catch (err) {
+        if (err.code !== 'ENOENT') {
+          const status = published ? '备稿已生成' : '导入未完成';
+          throw Error(status + '，临时备稿未能清除，请检查输出目录中的 .tmp 文件。');
+        }
+      }
+    }
   }
   return { count, groups };
 }
