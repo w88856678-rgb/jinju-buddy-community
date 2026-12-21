@@ -121,6 +121,57 @@ try {
   assert.equal((await (await fetch(base+'/api/sent-quotes')).json()).items[0].text,'风里的纸飞机');
   assert.deepEqual(errors,[]);
   console.log('Preview, ratio, resize and local recap passed.');
+  await el('draft').fill('还在修改的草稿');
+  await el('source').fill('小桥边的纸船顺流而下。');
+  await control.locator('#paste button').first().click();
+  const pick = control.locator('#cards button').first();
+  control.once('dialog', d => d.dismiss());
+  await pick.click();
+  assert.equal(await el('draft').inputValue(), '还在修改的草稿');
+  control.once('dialog', d => d.accept());
+  await pick.click();
+  assert.equal(await el('draft').inputValue(), '小桥边的纸船顺流而下。');
+
+  let unblock;
+  const gate = new Promise(resolve => { unblock = resolve; });
+  const pending = control.waitForRequest('**/api/publish');
+  let requests = 0;
+  await control.route('**/api/publish', async route => {
+    requests++;
+    if (requests === 1) await gate;
+    await route.continue();
+  });
+  try {
+    await el('publish').click();
+    await pending;
+    await el('draft').fill('下一站是花园');
+    assert.ok(await el('publish').isDisabled());
+    await el('manual').evaluate(form => form.requestSubmit());
+    assert.ok(await el('publish').isDisabled());
+  } finally {
+    unblock();
+  }
+  await control.waitForFunction(() => !document.querySelector('#publish').disabled);
+  assert.equal(requests, 1);
+  assert.equal(await el('draft').inputValue(), '下一站是花园');
+  assert.match(await el('notice').textContent(), /上一条已发送/);
+  control.once('dialog', d => d.dismiss());
+  await pick.click();
+  assert.equal(await el('draft').inputValue(), '下一站是花园');
+  await el('publish').click();
+  await control.waitForFunction(() => !document.querySelector('#publish').disabled);
+  assert.equal(requests, 2);
+  const latest = await (await fetch(base + '/api/sent-quotes')).json();
+  assert.deepEqual(latest.items.slice(0,2).map(item => item.text), ['下一站是花园','小桥边的纸船顺流而下。']);
+  await pick.click();
+  assert.equal(await el('draft').inputValue(), '小桥边的纸船顺流而下。');
+  await control.unroute('**/api/publish');
+  await control.route('**/api/publish', route => route.fulfill({status:503, json:{error:'模拟失败'}}));
+  await el('publish').click();
+  await control.waitForFunction(() => !document.querySelector('#publish').disabled);
+  assert.equal(await el('draft').inputValue(), '小桥边的纸船顺流而下。');
+  assert.deepEqual(errors, []);
+  console.log('Draft replacement, edits while pending, ordering and failed publish passed.');
 } finally{
   await browser?.close();
   await desk.close();

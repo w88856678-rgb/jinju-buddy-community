@@ -5,6 +5,8 @@ const $ = (id) => document.getElementById(id),
 let polishEnabled = false,
   polishTimer,
   revision = 0,
+  sentRevision = -1,
+  sendingDraft = false,
   suggestion;
 let preparedEpoch;
 let stage,
@@ -137,9 +139,14 @@ function render(data) {
       const take = node('button', '选入手写框');
       take.type = 'button';
       take.onclick = () => {
-        $('draft').value = c.text;
-        editDraft();
-        $('draft').focus();
+        const draft = $('draft');
+        if (draft.value !== c.text) {
+          if (draft.value.trim() && revision !== sentRevision &&
+              !window.confirm('手写框中有尚未确认发送的内容。用候选句替换吗？')) return;
+          draft.value = c.text;
+          editDraft();
+        }
+        draft.focus();
       };
       const detail = node('details');
       detail.append(node('summary', '查看原话'), node('p', c.source));
@@ -267,7 +274,7 @@ function draftChanged() {
   const raw = $('draft').value.trim(),
     fit = fitted(raw);
   $('fit').textContent = raw ? (fit ? fit.lines.join(' ／ ') : '超过两行，请精简后发送') : '';
-  $('publish').disabled = !fit;
+  $('publish').disabled = sendingDraft || !fit;
 }
 function editDraft() {
   const mine = ++revision,
@@ -313,7 +320,20 @@ async function publish(kind, fields = {}) {
   notice('已发送');
   await reload();
 }
-form('manual', () => publish('quote', { text: $('draft').value }));
+form('manual', async () => {
+  // Revalidating an edit must not enable a second send while the first is pending.
+  if (sendingDraft) return;
+  const mine = revision;
+  sendingDraft = true;
+  draftChanged();
+  try {
+    await publish('quote', { text: $('draft').value });
+    sentRevision = mine;
+    if (revision !== mine) notice('上一条已发送，新编辑的内容仍在手写框中。');
+  } finally {
+    sendingDraft = false;
+  }
+});
 for (const k of ['hello', 'idle'])
   $(k).onclick = async () => {
     const b = $(k);
