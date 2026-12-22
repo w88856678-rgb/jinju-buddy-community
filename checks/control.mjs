@@ -21,8 +21,41 @@ try {
   const screen=await ctx.newPage();
   const errors=[];
   for(const p of [control,screen])p.on('pageerror',e=>errors.push(e.message));
-  await control.goto(base+'/control');await screen.goto(base+'/stage');
   const el=id=>control.locator('#'+id);
+  // Hold the reconnect snapshot while the live socket delivers a new screen
+  // count and a ratio update. The marker lets us wait for the late render.
+  let releaseDesk, reads=0;
+  const delayedDesk=new Promise(resolve=>{releaseDesk=resolve;});
+  await control.route('**/api/desk', async route=>{
+    if (++reads!==2) return route.continue();
+    const response=await route.fetch();
+    const snapshot=await response.json();
+    await control.evaluate(()=>{window.snapshotReady=true;});
+    await delayedDesk;
+    await route.fulfill({response,json:{...snapshot,count:42}});
+  });
+  const switchRatio=async ratio=>{
+    const response=await fetch(base+'/api/ratio',{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ratio}),
+    });
+    assert.ok(response.ok);
+    await control.waitForFunction(r=>document.querySelector('#ratio').value===r,ratio);
+  };
+  try {
+    await control.goto(base+'/control');
+    await control.waitForFunction(()=>window.snapshotReady);
+    await screen.goto(base+'/stage');
+    await control.waitForFunction(()=>document.querySelector('#presence').textContent==='1 / 1 屏回执');
+    await switchRatio('16:9');
+  } finally {
+    releaseDesk();
+  }
+  await control.waitForFunction(()=>document.querySelector('#count').textContent==='42');
+  assert.equal(await el('presence').textContent(),'1 / 1 屏回执');
+  assert.equal(await el('ratio').inputValue(),'16:9');
+  await control.unroute('**/api/desk');
+  await switchRatio('default');
+  console.log('Delayed refresh preserved live acknowledgments and ratio.');
   const ratio=async(target,width)=>{
     await target.waitForFunction(r=>{
       const e=document.querySelector('#scene').getBoundingClientRect();

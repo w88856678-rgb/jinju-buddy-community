@@ -9,6 +9,8 @@ let polishEnabled = false,
   sendingDraft = false,
   suggestion;
 let preparedEpoch;
+// A ratio change or screen acknowledgment can arrive without a new quote version.
+let stageRevision = 0, presenceRevision = 0;
 let stage,
   refreshing = false,
   dirty = false,
@@ -38,6 +40,7 @@ function node(tag, text) {
   return n;
 }
 function presence(data) {
+  presenceRevision++;
   $('presence').textContent = deskConnected ? data.ack + ' / ' + data.screens + ' 屏回执' : '控台正在连接';
 }
 let draftRatio, previewBase;
@@ -78,8 +81,10 @@ addEventListener('message', (e) => {
   )
     sendPreview();
 });
-function drawStage(data) {
-  if (stage && data.screen.version < stage.screen.version) return;
+function drawStage(data, atRequest = stageRevision) {
+  if (stage && (data.screen.version < stage.screen.version ||
+      (data.screen.version === stage.screen.version && atRequest !== stageRevision))) return;
+  stageRevision++;
   $('artwork-reset').disabled=!data.screen.artwork;
   stage = { type: 'stage', screen: data.screen, now: data.now ?? Date.now(), receivedAt: performance.now() };
   sendPreview();
@@ -174,12 +179,15 @@ async function reload() {
   try {
     do {
       dirty = false;
+      const stageAtRequest = stageRevision;
+      const presenceAtRequest = presenceRevision;
       const data = await api('desk');
       $('login').hidden = true;
       $('work').hidden = false;
       render(data);
-      if (!stage || data.screen.version >= stage.screen.version) drawStage(data);
-      presence(data);
+      drawStage(data, stageAtRequest);
+      if (presenceAtRequest === presenceRevision && data.screen.version === stage.screen.version)
+        presence(data);
     } while (dirty);
   } catch (e) {
     if (e.status === 401) {
@@ -212,6 +220,7 @@ async function boot() {
       }
     },
     (ok) => {
+      presenceRevision++;
       deskConnected = ok;
       if (ok) void reload();
       else $('presence').textContent = '控台正在重连';
@@ -243,6 +252,7 @@ form('login-form', async () => {
 form('ratio-form', async () => {
   const ratio=ratioInput.value;
   if (!stage || ratio===stage.screen.ratio) return;
+  const atRequest = stageRevision;
   ratioInput.disabled=true;
   try {
     try {
@@ -251,9 +261,12 @@ form('ratio-form', async () => {
       if(error.status===409){cancelRatio();await reload();}
       throw error;
     }
-    stage.screen={...stage.screen, ratio};
+    if (stageRevision === atRequest) {
+      stage.screen = { ...stage.screen, ratio };
+      stageRevision++;
+    }
     cancelRatio();
-    notice('观众屏画幅已更新');
+    notice(stage.screen.ratio === ratio ? '观众屏画幅已更新' : '画幅已有其他更新，请核对当前监看区。');
   } finally { ratioInput.disabled=false; }
 });
 form('paste', async () => {
@@ -315,8 +328,9 @@ function id() {
   );
 }
 async function publish(kind, fields = {}) {
+  const atRequest = stageRevision;
   const result = await api('publish', { kind, id: id(), ...fields });
-  drawStage(result);
+  drawStage(result, atRequest);
   notice('已发送');
   await reload();
 }
