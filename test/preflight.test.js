@@ -1,4 +1,5 @@
-import { displayFontSize } from '../public/led-fit.js';
+import { layoutText } from '../public/quote-rules.js';
+import { displayFontSize, quoteText } from '../public/led-fit.js';
 import { previewText } from '../public/preflight.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -97,4 +98,27 @@ test('投影字体偏宽时等比缩小字号，保留两行顺序和已核准�
   assert.ok(lines.every(line => measure(line, adjusted) <= 384));
   assert.equal(displayFontSize({lines:['纸船'],size:40}, measure), 40);
   assert.equal(displayFontSize({lines:['风'.repeat(12)],size:32}, measure), 32);
+});
+
+test('日期保留原分隔符并在同一行显示，范围、小数和百分比仍按原规则处理', () => {
+  for (const day of ['2026-12-23', '2026/12/23', '2026.12.23', '２０２６－１２－２３', '2026年12月23日']) {
+    const copy = '下一场纸船工坊定在' + day;
+    assert.equal(quoteText(copy + '。'), copy);
+    const fitted = layoutText(copy);
+    assert.ok(fitted.lines.some(line => line.includes(day)));
+    assert.equal(fitted.lines.join(''), copy);
+  }
+  assert.equal(quoteText('3-5人一组，增加3.5%。'), '3至5人一组增加百分之3点5');
+  assert.equal(quoteText('2026-12-23\n10:30-12:30'), '2026-12-23\n10∶30至12∶30');
+});
+
+test('两个完整日期之间可以断行，备稿检查与屏幕文字一致', () => {
+  const range = '2026-12-23 — 2026-12-28';
+  assert.equal(quoteText(range), '2026-12-23至2026-12-28');
+  const lines = layoutText(range).lines;
+  assert.equal(lines.length, 2);
+  assert.ok(lines[0].includes('2026-12-23') && lines[1].includes('2026-12-28'));
+  const text = '集合时间2026-12-23';
+  const row = {...rows[0], lines:[text], source_context:text, match_anchor:text};
+  assert.deepEqual(previewText(JSON.stringify(row),'jsonl').cards[0].lines, [text]);
 });

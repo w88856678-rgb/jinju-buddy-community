@@ -1,5 +1,22 @@
+// Preserve date-shaped text exactly. In particular, its separators do not
+// represent three quantities in a range or a pair of decimal fractions.
+const numericDate = /(?<!\p{Nd})\p{Nd}{4}([-－.．/／])\p{Nd}{1,2}\1\p{Nd}{1,2}(?!\p{Nd})/gu;
+const writtenDate = /\p{Nd}{4}年\p{Nd}{1,2}月\p{Nd}{1,2}日/gu;
+
 export function quoteText(value) {
   if (typeof value !== 'string') return '';
+  let start = 0, output = '';
+  for (const match of value.matchAll(numericDate)) {
+    const gap = value.slice(start, match.index);
+    if (start && /^[ \t]*[-－–—~～][ \t]*$/u.test(gap)) output += '至';
+    else output += cleanPart(gap) || (start ? ' ' : '');
+    output += match[0];
+    start = match.index + match[0].length;
+  }
+  return (output + cleanPart(value.slice(start))).trim();
+}
+
+function cleanPart(value) {
   // Spell out numeric notation before removing punctuation so 3.5% keeps its value.
   return value
     .replace(/\p{Nd}{1,3}(?:[,，]\p{Nd}{3})+(?!\p{Nd})/gu, (n) => n.replace(/[,，]/gu, ''))
@@ -12,8 +29,7 @@ export function quoteText(value) {
     .replace(/(?<=\p{Script=Latin})['’](?=\p{Script=Latin})/gu, '')
     .replace(/(?<=[\p{Script=Latin}\p{Nd}])[\p{P}~～]+(?=[\p{Script=Latin}\p{Nd}])/gu, ' ')
     .replace(/[\p{P}~～][\uFE0E\uFE0F]?/gu, '')
-    .replace(/[^\S\r\n]+/gu, ' ')
-    .trim();
+    .replace(/[^\S\r\n]+/gu, ' ');
 }
 
 const columnWidth = 384;
@@ -72,6 +88,16 @@ function splitHints(text, raw) {
   )) {
     const start = match.index + match[0].length - match[1].length;
     for (let at = start + 1; at < start + match[1].length; at++) blocked.add(at);
+  }
+  // The general quantity matcher can span the gap between two dates.
+  // Prefer a line break beside a date and never split inside one.
+  for (const pattern of [numericDate, writtenDate]) {
+    for (const match of text.matchAll(pattern)) {
+      const start = match.index, end = start + match[0].length;
+      blocked.delete(start);
+      blocked.delete(end);
+      for (let at = start + 1; at < end; at++) blocked.add(at);
+    }
   }
   // Repeated words on either side of a caesura, including an unpunctuated chiasmus.
   for (const m of text.matchAll(/([\p{Script=Han}]{2,5})\1/gu)) breaks.set(m.index + m[1].length, 7);

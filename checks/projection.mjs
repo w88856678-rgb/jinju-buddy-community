@@ -119,6 +119,13 @@ try {
   }
   assert.equal((await (await fetch(base + '/api/screen')).json()).screen.text, two.join('\n'));
   console.log('Wide unbroken text, explicit breaks and three viewport sizes passed');
+  const date = '集合时间2026-12-23';
+  await first.fill('#draft', date);
+  assert.equal(await first.locator('#fit').textContent(), date);
+  await first.click('#publish');
+  await stage.getByText(date, {exact:true}).waitFor();
+  assert.equal((await (await fetch(base + '/api/screen')).json()).screen.text, date);
+  console.log('Numeric date matched across draft, live display and saved text');
   assert.deepEqual(errors, []);
   console.log('Local rehearsal, live ratio updates, cancellation and competing desks passed');
 } finally {
