@@ -17,6 +17,16 @@ export function quoteText(value) {
 }
 
 const columnWidth = 384;
+
+// The layout service estimates Latin widths. A projector font can be wider.
+// Keep the approved breaks and use one size for both lines, in 512-unit space.
+export function displayFontSize(layout, measureAtSize) {
+  const widest = Math.max(...layout.lines.map(line => measureAtSize(line, layout.size)));
+  if (widest <= columnWidth) return layout.size;
+  // Leave a small margin for rounding when container units become device pixels.
+  return Math.floor(layout.size * (columnWidth - 2) / widest * 10) / 10;
+}
+
 const segmenter = (granularity) =>
   typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('zh-CN', { granularity }) : null;
 const words = segmenter('word');

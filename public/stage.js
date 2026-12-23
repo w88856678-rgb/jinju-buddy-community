@@ -1,5 +1,5 @@
 import { connect } from './socket.js';
-import { fitLedText } from './led-fit.js';
+import { displayFontSize, fitLedText } from './led-fit.js';
 const $ = (id) => document.getElementById(id),
   scene = $('scene'),
   actor = $('actor'),
@@ -77,14 +77,15 @@ function ack(version) {
   );
 }
 function quote(stage, switching) {
-  const fitted =
-    fitLedText(stage.text, (s, size) => {
-      ctx.font = '700 ' + size + 'px ' + family;
-      return ctx.measureText(s).width;
-    }) || stage.layout;
+  const measure = (text, size) => {
+    ctx.font = '700 ' + size + 'px ' + family;
+    return ctx.measureText(text).width;
+  };
+  const fitted = fitLedText(stage.text, measure) || stage.layout;
+  const fontSize = displayFontSize(fitted, measure);
   const layer = document.createElement('div');
   layer.className = 'quote';
-  layer.style.fontSize = (fitted.size / 512) * 100 + 'cqw';
+  layer.style.fontSize = (fontSize / 512) * 100 + 'cqw';
   for (const line of fitted.lines) {
     const row = document.createElement('div');
     row.textContent = line;

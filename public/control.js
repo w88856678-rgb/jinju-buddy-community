@@ -1,5 +1,6 @@
 import { connect } from './socket.js';
 import { fitLedText } from './led-fit.js';
+import { layoutText } from './quote-rules.js';
 const $ = (id) => document.getElementById(id),
   canvas = document.createElement('canvas').getContext('2d');
 let polishEnabled = false,
@@ -284,10 +285,12 @@ form('paste', async () => {
   await reload();
 });
 function fitted(text) {
+  const approved = layoutText(text);
+  if (!approved) return null;
   return fitLedText(text, (s, size) => {
     canvas.font = '700 ' + size + 'px ' + getComputedStyle(document.body).fontFamily;
     return canvas.measureText(s).width;
-  });
+  }) || approved;
 }
 function draftChanged() {
   const raw = $('draft').value.trim(),

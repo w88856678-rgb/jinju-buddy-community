@@ -94,6 +94,31 @@ try {
   assert.equal(await first.locator('#rehearsal-source').textContent(), '');
   console.log('File cancellation, invalid replacement, same-file retry and clearing passed');
   assert.equal((await (await fetch(base + '/api/screen')).json()).screen.kind, 'idle');
+  const wide = 'W'.repeat(15);
+  const two = [wide, '纸船'];
+  await first.locator('#rehearsal summary').click();
+  await select(Buffer.from(JSON.stringify({
+    ...JSON.parse(data.split('\n')[0]), lines:two, match_anchor:wide, source_context:wide+'纸船',
+  })));
+  await preview.locator('div').waitFor();
+  assert.equal(await preview.textContent(), two.join('\n'));
+  const fits = row => row.evaluate(e => e.scrollWidth <= e.clientWidth + 1);
+  assert.ok(await fits(preview.locator('div')));
+  await first.fill('#draft', 'i'.repeat(40));
+  assert.ok(await first.locator('#publish').isDisabled());
+  await first.fill('#draft', two.join('\n'));
+  await first.click('#publish');
+  await stage.getByText(wide, {exact:true}).waitFor();
+  for (const [width,height] of [[1440,900],[375,720],[1024,230]]) {
+    await stage.setViewportSize({width,height});
+    const rows = stage.locator('#lines .quote div');
+    assert.deepEqual(await rows.allTextContents(), two);
+    assert.ok(await fits(rows.first()));
+    assert.ok(await fits(rows.last()));
+    assert.ok(await stage.locator('.quote').evaluate(e => e.scrollHeight <= e.clientHeight + 1));
+  }
+  assert.equal((await (await fetch(base + '/api/screen')).json()).screen.text, two.join('\n'));
+  console.log('Wide unbroken text, explicit breaks and three viewport sizes passed');
   assert.deepEqual(errors, []);
   console.log('Local rehearsal, live ratio updates, cancellation and competing desks passed');
 } finally {

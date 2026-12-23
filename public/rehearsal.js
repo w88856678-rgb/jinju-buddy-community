@@ -1,3 +1,5 @@
+import { displayFontSize } from './led-fit.js';
+const measure = document.createElement('canvas').getContext('2d');
 const el = (name) => document.getElementById('rehearsal-' + name);
 const panel = document.getElementById('rehearsal');
 let worker,
@@ -25,7 +27,9 @@ function showCard(next) {
   el('source').textContent = '第 ' + card.line + ' 行 · ' + card.segment;
   const text = document.createElement('div');
   text.textContent = card.lines.join('\n');
-  text.style.fontSize = (card.size / 512) * 100 + 'cqw';
+  measure.font = '700 ' + card.size + 'px ' + getComputedStyle(el('screen')).fontFamily;
+  const size = displayFontSize(card, line => measure.measureText(line).width);
+  text.style.fontSize = (size / 512) * 100 + 'cqw';
   el('screen').replaceChildren(text);
   el('index').textContent = index + 1 + ' / ' + cards.length;
   el('back').disabled = index === 0;

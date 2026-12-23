@@ -1,9 +1,14 @@
 import { fitLedText } from './led-fit.js';
 
-const units = new Intl.Segmenter('zh', { granularity: 'grapheme' });
+const units = typeof Intl.Segmenter === 'function'
+  ? new Intl.Segmenter('zh', { granularity: 'grapheme' }) : null;
 function measure(line, size) {
   let em = 0;
-  for (const { segment } of units.segment(line)) em += /^[a-z0-9 ]$/i.test(segment) ? 0.65 : 1;
+  const parts = units ? units.segment(line) : line;
+  for (const part of parts) {
+    const segment = typeof part === 'string' ? part : part.segment;
+    em += /^[a-z0-9 ]$/i.test(segment) ? 0.65 : 1;
+  }
   return em * size;
 }
 export const layoutText = (text) =>

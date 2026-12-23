@@ -408,8 +408,8 @@ output {
   color: #fffef9;
 }
 #rehearsal-screen > div {
-  max-width: 100%;
-  white-space: pre-line;
+  width: 75%;
+  white-space: pre;
   line-height: 1.25;
   text-align: center;
   font-weight: 700;

@@ -1,3 +1,4 @@
+import { displayFontSize } from '../public/led-fit.js';
 import { previewText } from '../public/preflight.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -85,4 +86,15 @@ test('检查失败仅返回行号和错误，不显示不完整预览', () => {
   assert.equal(data.cards, undefined);
   assert.doesNotMatch(JSON.stringify(data), /主持人|故事/);
   assert.deepEqual(previewText('', 'jsonl'), { errors: ['未找到备稿'] });
+});
+
+test('投影字体偏宽时等比缩小字号，保留两行顺序和已核准的文字', () => {
+  const lines = Object.freeze(['纸船', 'W'.repeat(15)]);
+  const layout = Object.freeze({lines, size:36});
+  const measure = (text, size) => text.length * size;
+  const adjusted = displayFontSize(layout, measure);
+  assert.ok(adjusted > 0 && adjusted < layout.size);
+  assert.ok(lines.every(line => measure(line, adjusted) <= 384));
+  assert.equal(displayFontSize({lines:['纸船'],size:40}, measure), 40);
+  assert.equal(displayFontSize({lines:['风'.repeat(12)],size:32}, measure), 32);
 });
