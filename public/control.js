@@ -62,14 +62,19 @@ function sendPreview() {
     const frame=document.querySelector('iframe');
     const current=stage.screen.ratio ?? 'default', ratio=draftRatio ?? current;
     const value=ratio==='16:9'?'16 / 9':ratio==='4:1'?'4 / 1':'';
+    // A second desk may have applied this exact preview. Follow later changes.
+    if (ratio === current) draftRatio = previewBase = undefined;
+    const conflict = draftRatio !== undefined && previewBase !== current;
     frame.style.setProperty('--screen-ratio',value);
+    $('rehearsal-screen').style.setProperty('--screen-ratio',value);
     p.screen={...stage.screen,ratio};
     ratioInput.value=ratio;
-    $('ratio-note').textContent=ratio===current?'与观众屏一致':'仅监看区预览，观众屏未变。';
-    if(draftRatio!==undefined && previewBase!==current && ratio!==current){
+    $('ratio-note').textContent=ratio===current?'与观众屏一致':'仅监看和备稿试排已切换，观众屏未变。';
+    if(conflict){
       $('ratio-note').textContent='另一控台已切换画幅，请取消预览后重新选择。';
     }
     $('ratio-reset').disabled=ratio===current;
+    $('ratio-apply').disabled=ratioInput.disabled || ratio===current || conflict;
     frame.contentWindow?.postMessage(p, location.origin);
   }
 }
@@ -240,6 +245,7 @@ function form(id, action) {
     } finally {
       if (button) button.disabled = false;
       if (id === 'manual') draftChanged();
+      if (id === 'ratio-form') sendPreview();
     }
   });
 }
@@ -251,7 +257,7 @@ form('login-form', async () => {
 });
 form('ratio-form', async () => {
   const ratio=ratioInput.value;
-  if (!stage || ratio===stage.screen.ratio) return;
+  if (!stage || ratioInput.disabled || ratio===stage.screen.ratio || previewBase!==stage.screen.ratio) return;
   const atRequest = stageRevision;
   ratioInput.disabled=true;
   try {
