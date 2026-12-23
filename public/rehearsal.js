@@ -4,12 +4,16 @@ let worker,
   index = 0,
   cards = [];
 
-function clearPreview(resetFile = true) {
+function stopCheck() {
   worker?.terminate();
   worker = undefined;
+}
+
+function clearPreview() {
+  stopCheck();
   cards = [];
   index = 0;
-  if (resetFile) el('file').value = '';
+  el('file').value = '';
   for (const name of ['screen', 'source', 'index', 'errors', 'status']) el(name).replaceChildren();
   for (const name of ['result', 'errors', 'reset']) el(name).hidden = true;
 }
@@ -30,12 +34,13 @@ function showCard(next) {
 }
 
 function finish({ errors, groups, cards: preview }) {
-  worker?.terminate();
-  worker = undefined;
+  stopCheck();
   if (errors.length) {
     const visible = errors.slice(0, 50);
+    const retained = cards.length ? '下方仍为上次通过检查的备稿。' : '';
     el('status').textContent =
-      '发现 ' + errors.length + ' 处问题' + (errors.length > 50 ? '，仅列前 50 处' : '') + '。请修正后重选文件。';
+      '发现 ' + errors.length + ' 处问题' + (errors.length > 50 ? '，仅列前 50 处' : '') +
+      '。请修正后重选文件。' + retained;
     for (const error of visible) {
       const li = document.createElement('li');
       li.textContent = error;
@@ -49,16 +54,22 @@ function finish({ errors, groups, cards: preview }) {
   showCard(0);
 }
 
-el('file').onclick = () => clearPreview();
 el('file').onchange = (event) => {
   const file = event.target.files?.[0];
-  clearPreview(false);
   if (!file) return;
+  // Release the original file and allow a retry with the same name. Only swap
+  // cards once the new file has passed all checks.
+  event.target.value = '';
+  stopCheck();
+  el('errors').replaceChildren();
+  el('errors').hidden = true;
   el('reset').hidden = false;
   if (!/\.(csv|jsonl)$/i.test(file.name) || file.size > 2 * 1024 * 1024) {
     return finish({ errors: ['请选择不超过 2 MB 的 .csv 或 .jsonl 文件。'] });
   }
-  el('status').textContent = '正在本地检查…';
+  el('status').textContent = cards.length
+    ? '正在检查新文件，下方仍为上次通过检查的备稿。'
+    : '正在本地检查…';
   const failed = () => finish({ errors: ['预览无法运行，请更新浏览器或使用命令行自检。'] });
   try {
     const active = new Worker(new URL('./rehearsal-worker.js', import.meta.url), { type: 'module' });
