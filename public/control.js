@@ -453,11 +453,12 @@ draftChanged();
 void boot();
 
 let recapRequest=0, earlier=null, newest=null, latestSent=0;
-const selectedQuotes=new Map();
+const composingQuotes=new WeakSet();
 function clearRecap(){
   recapRequest++;
   earlier=newest=null;
-  selectedQuotes.clear();
+  $('recap-preview').open=false;
+  $('recap-text').textContent='';
   $('recap-list').replaceChildren();
   $('recap').hidden=true;
   $('recap-save').disabled=true;
@@ -471,22 +472,47 @@ function showArrivals(){
   $('recap-new').hidden=$('recap-refresh').hidden || latestSent <= (newest?.version ?? 0);
 }
 function countQuotes(){
-  const n=selectedQuotes.size;
-  $('recap-save').disabled=!n;
-  $('recap-status').textContent='已加载 '+$('recap-list').childElementCount+' 句，已选 '+n+' 句';
+  const list=$('recap-list');
+  const checked=list.querySelectorAll('input:checked');
+  const texts=[];
+  let pending=false, blank=0;
+  for(const choice of checked){
+    const edit=choice.closest('div').querySelector('textarea');
+    if(composingQuotes.has(edit))pending=true;
+    else if(edit.value.trim())texts.push(edit.value.trim());
+    else blank++;
+  }
+  // The list is newest first. Read the visible edits again on download, so
+  // neither an earlier copy nor an uncommitted candidate can enter the file.
+  const body=pending || !texts.length ? '' : texts.reverse().join('\n\n')+'\n';
+  $('recap-save').disabled=!body;
+  $('recap-status').textContent='已加载 '+list.childElementCount+' 句，已勾选 '+checked.length+' 句。'+
+    (blank?'已排除 '+blank+' 句空白内容。':'')+
+    (pending?'请先完成选字或取消勾选，再核对下载内容。':'将下载 '+texts.length+' 句。');
+  $('recap-text').textContent=$('recap-preview').open ? body : '';
+  return body;
 }
 function recapRow(entry){
   const row=node('div'), choice=node('input'), label=node('label'), edit=node('textarea');
   choice.type='checkbox';
   label.append(choice,document.createTextNode(new Date(entry.at).toLocaleString()));
   edit.rows=2;edit.value=entry.text;edit.maxLength=640;
+  edit.autocomplete='off';
+  edit.spellcheck=false;
   edit.setAttribute('aria-label','导出副本 '+entry.version);
-  const sync=()=>{
-    if(choice.checked && edit.value.trim())selectedQuotes.set(entry.version,edit.value.trim());
-    else selectedQuotes.delete(entry.version);
+  choice.onchange=countQuotes;
+  edit.addEventListener('compositionstart',()=>{
+    composingQuotes.add(edit);
+    countQuotes();
+  });
+  edit.addEventListener('compositionend',()=>{
+    composingQuotes.delete(edit);
+    countQuotes();
+  });
+  edit.oninput=event=>{
+    if(event.isComposing)composingQuotes.add(edit);
     countQuotes();
   };
-  choice.onchange=edit.oninput=sync;
   row.append(label,edit);
   return row;
 }
@@ -553,12 +579,13 @@ async function moreQuotes(refresh=false){
 $('recap-open').onclick=$('recap-more').onclick=()=>moreQuotes();
 $('recap-refresh').onclick=()=>moreQuotes(true);
 $('recap-close').onclick=clearRecap;
-$('history').parentElement.ontoggle=e=>{if(!e.target.open)clearRecap()};
+$('history').parentElement.ontoggle=e=>{if(e.target===e.currentTarget && !e.target.open)clearRecap()};
+$('recap-preview').ontoggle=()=>{if(!$('recap').hidden)countQuotes()};
 $('recap-save').onclick=()=>{
-  const body=[...selectedQuotes].sort(([a],[b])=>a-b).map(([,s])=>s).join('\n\n');
+  const body=countQuotes();
   if(!body)return;
   const link=node('a');
-  link.href=URL.createObjectURL(new Blob([body+'\n'],{type:'text/plain;charset=utf-8'}));
+  link.href=URL.createObjectURL(new Blob([body],{type:'text/plain;charset=utf-8'}));
   link.download='selected-quotes.txt';
   link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),1000);

@@ -78,6 +78,40 @@ try {
   await checks.last().check();
   assert.equal(await download(), '纸船1\n\n保留修改\n\n纸船103\n');
 
+  // Only the checked, nonblank edits appear in the oldest-first text file.
+  const preview = get('preview').locator('summary');
+  await preview.click();
+  await get('text').waitFor();
+  assert.equal(await get('text').textContent(), await download());
+  await rows.first().fill('   ');
+  assert.match(await get('status').textContent(), /已排除 1 句/);
+  assert.equal(await get('text').textContent(), '纸船1\n\n保留修改\n');
+  await rows.last().evaluate(edit => {
+    edit.dispatchEvent(new CompositionEvent('compositionstart', {bubbles:true}));
+    edit.value = 'hou';
+    edit.dispatchEvent(new InputEvent('input', {isComposing:true, bubbles:true}));
+  });
+  assert.ok(await get('save').isDisabled());
+  assert.match(await get('status').textContent(), /完成选字/);
+  assert.equal(await get('text').textContent(), '');
+  await checks.last().uncheck();
+  assert.equal(await download(), '保留修改\n');
+  await checks.last().check();
+  assert.ok(await get('save').isDisabled());
+  await rows.last().evaluate(edit => {
+    edit.value = '候鸟\n归来';
+    edit.dispatchEvent(new CompositionEvent('compositionend', {bubbles:true}));
+  });
+  const final = '候鸟\n归来\n\n保留修改\n';
+  assert.equal(await get('text').textContent(), final);
+  assert.equal(await download(), final);
+  await preview.click();
+  await page.waitForFunction(() => !document.querySelector('#recap-text').textContent);
+  assert.equal(await download(), final);
+  await preview.click();
+  await get('text').waitFor();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+
   // A late response after clearing must never repopulate the export panel.
   await publish('岸边的纸船');
   let resume;
@@ -94,6 +128,8 @@ try {
   await page.unroute(latest);
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   assert.equal(await rows.count(), 0);
+  assert.equal(await get('text').textContent(), '');
+  assert.equal(await get('preview').evaluate(el => el.open), false);
   assert.ok(await get('save').isDisabled());
   assert.deepEqual(errors, []);
   console.log('Cross-page refresh, failed read, retry, ordering and clearing passed');
