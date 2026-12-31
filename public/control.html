@@ -138,6 +138,9 @@
             <button id="recap-open" type="button">选择已发送金句</button>
             <div id="recap" hidden>
               <p>只导出勾选内容，按发送时间排序。不含发言人字段，请在下方删去正文中的姓名或私人信息。编辑仅影响下载副本。</p>
+              <p id="recap-new" role="status" hidden>还有新发送的金句，可载入后再核对。</p>
+              <button type="button" id="recap-refresh" hidden>载入新记录</button>
+              <p id="recap-load" role="status"></p>
               <div id="recap-list"></div>
               <button id="recap-more" type="button">加载更早记录</button>
               <p role="status" id="recap-status"></p>

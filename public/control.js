@@ -168,6 +168,10 @@ function render(data) {
   if (!data.count) $('cards').append(node('small', '候选会在发言定稿后出现。'));
   $('transcript').replaceChildren(...data.transcript.map((s) => node('p', s.speaker + '　' + s.text)));
   $('transcript').scrollTop = $('transcript').scrollHeight;
+  for(const item of data.history){
+    if(item.kind==='quote')latestSent=Math.max(latestSent,item.version);
+  }
+  showArrivals();
   $('history').replaceChildren(
     ...data.history.map((h) => node('li', new Date(h.at).toLocaleTimeString() + '　' + h.label)),
   );
@@ -448,59 +452,106 @@ $('mic').onclick = () => {
 draftChanged();
 void boot();
 
-let recapRequest=0, earlier=null;
+let recapRequest=0, earlier=null, newest=null, latestSent=0;
 const selectedQuotes=new Map();
 function clearRecap(){
   recapRequest++;
-  earlier=null;
+  earlier=newest=null;
   selectedQuotes.clear();
   $('recap-list').replaceChildren();
   $('recap').hidden=true;
   $('recap-save').disabled=true;
   $('recap-open').hidden=false;
+  $('recap-refresh').hidden=true;
+  $('recap-new').hidden=true;
   $('recap-status').textContent='';
+  $('recap-load').textContent='';
+}
+function showArrivals(){
+  $('recap-new').hidden=$('recap-refresh').hidden || latestSent <= (newest?.version ?? 0);
 }
 function countQuotes(){
   const n=selectedQuotes.size;
   $('recap-save').disabled=!n;
-  $('recap-status').textContent='已选 '+n+' 句';
+  $('recap-status').textContent='已加载 '+$('recap-list').childElementCount+' 句，已选 '+n+' 句';
 }
-async function moreQuotes(){
+function recapRow(entry){
+  const row=node('div'), choice=node('input'), label=node('label'), edit=node('textarea');
+  choice.type='checkbox';
+  label.append(choice,document.createTextNode(new Date(entry.at).toLocaleString()));
+  edit.rows=2;edit.value=entry.text;edit.maxLength=640;
+  edit.setAttribute('aria-label','导出副本 '+entry.version);
+  const sync=()=>{
+    if(choice.checked && edit.value.trim())selectedQuotes.set(entry.version,edit.value.trim());
+    else selectedQuotes.delete(entry.version);
+    countQuotes();
+  };
+  choice.onchange=edit.oninput=sync;
+  row.append(label,edit);
+  return row;
+}
+async function moreQuotes(refresh=false){
   const request=++recapRequest;
+  const anchor=refresh ? newest : null;
+  let before=anchor ? null : earlier;
+  const list=$('recap-list');
   $('recap-open').hidden=true;
   $('recap').hidden=false;
-  $('recap-more').disabled=true;
-  $('recap-more').hidden=false;
-  $('recap-status').textContent='正在读取…';
+  $('recap-refresh').disabled=$('recap-more').disabled=true;
+  $('recap-load').textContent='正在读取…';
   try{
-    const page=await api('sent-quotes'+(earlier?'?before='+earlier:''));
-    if(request!==recapRequest)return;
-    earlier=page.next;
-    for(const entry of page.items){
-      const row=node('div'), choice=node('input'), label=node('label'), edit=node('textarea');
-      choice.type='checkbox';
-      label.append(choice,document.createTextNode(new Date(entry.at).toLocaleString()));
-      edit.rows=2;edit.value=entry.text;edit.maxLength=640;
-      edit.setAttribute('aria-label','导出副本 '+entry.version);
-      const sync=()=>{
-        if(choice.checked && edit.value.trim())selectedQuotes.set(entry.version,edit.value.trim());
-        else selectedQuotes.delete(entry.version);
-        countQuotes();
-      };
-      choice.onchange=edit.oninput=sync;
-      row.append(label,edit);
-      $('recap-list').append(row);
+    // Collect a complete run back to the newest already visible version. On
+    // failure, do not move either cursor or recreate any edited textarea.
+    const fresh=[];
+    for(;;){
+      const page=await api('sent-quotes'+(before?'?before='+before:''));
+      if(request!==recapRequest)return;
+      if(!anchor){
+        fresh.push(...page.items);
+        before=page.next;
+        break;
+      }
+      const index=page.items.findIndex(item=>item.version===anchor.version && item.at===anchor.at);
+      if(index>=0){
+        fresh.push(...page.items.slice(0,index));
+        break;
+      }
+      if(!page.next || page.next<=anchor.version || (before && page.next>=before)){
+        $('recap-load').textContent='未能对齐原记录。请先下载已核对的副本，再重新打开列表。';
+        return;
+      }
+      fresh.push(...page.items);
+      before=page.next;
+    }
+    const fragment=document.createDocumentFragment();
+    for(const entry of fresh)fragment.append(recapRow(entry));
+    if(anchor){
+      list.prepend(fragment);
+      if(fresh.length)list.scrollTop=0;
+    }else{
+      list.append(fragment);
+      earlier=before;
+    }
+    if(fresh.length && (!newest || anchor)){
+      newest={version:fresh[0].version,at:fresh[0].at};
     }
     $('recap-more').hidden=earlier===null;
+    $('recap-refresh').hidden=false;
+    showArrivals();
     countQuotes();
-    if(!$('recap-list').children.length)$('recap-status').textContent='还没有已发送的金句。';
+    $('recap-load').textContent=!list.childElementCount?'还没有已发送的金句。':
+      refresh?(fresh.length?'新增 '+fresh.length+' 句，均未勾选。':'没有更新的记录。'):'';
   }catch{
-    if(request===recapRequest)$('recap-status').textContent='读取失败，请重新登录或重试。';
+    if(request===recapRequest){
+      $('recap-load').textContent='读取失败，已保留当前选择和修改。请重新登录或重试。';
+      if($('recap-refresh').hidden)$('recap-more').hidden=false;
+    }
   }finally{
-    if(request===recapRequest)$('recap-more').disabled=false;
+    if(request===recapRequest)$('recap-more').disabled=$('recap-refresh').disabled=false;
   }
 }
-$('recap-open').onclick=$('recap-more').onclick=moreQuotes;
+$('recap-open').onclick=$('recap-more').onclick=()=>moreQuotes();
+$('recap-refresh').onclick=()=>moreQuotes(true);
 $('recap-close').onclick=clearRecap;
 $('history').parentElement.ontoggle=e=>{if(!e.target.open)clearRecap()};
 $('recap-save').onclick=()=>{
